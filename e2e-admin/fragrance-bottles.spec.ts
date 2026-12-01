@@ -69,7 +69,7 @@ test.describe.serial("type-aware product editor", () => {
     const sizes = page.getByTestId("option-row");
     await sizes.nth(0).getByLabel("Bottle size (ml)").fill("100");
     await sizes.nth(0).getByLabel("Price (KWD)", { exact: true }).fill("4.500");
-    await page.getByRole("button", { name: "+ Add another size" }).click();
+    await page.getByRole("button", { name: "Add another option (for example a size)" }).click();
     await expect(sizes).toHaveCount(2);
     await sizes.nth(1).getByLabel("Bottle size (ml)").fill("250");
     await sizes.nth(1).getByLabel("Price (KWD)", { exact: true }).fill("9.000");
@@ -107,7 +107,7 @@ test.describe.serial("type-aware product editor", () => {
     await expect(sizes.nth(1).getByLabel("Bottle size (ml)")).toHaveValue("250");
   });
 
-  test("an accessory gets a minimal editor: no device specs, colours or free-fragrance fields", async ({ page }) => {
+  test("an accessory gets a minimal editor: no device specs or free-fragrance fields", async ({ page }) => {
     await staffSignIn(page, accounts.owner);
     await page.goto("/en/admin/products/new");
     await page.waitForLoadState("networkidle");
@@ -115,7 +115,9 @@ test.describe.serial("type-aware product editor", () => {
 
     await expect(page.getByRole("heading", { name: "4. Specifications & description" })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "4. Description" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "+ Add colour" })).toHaveCount(0);
+    // Accessories can still have colour variants (e.g. a stand in black or
+    // white) — only the diffuser-specific and fragrance-bottle fields go.
+    await expect(page.getByRole("button", { name: "+ Add colour" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "5. Free fragrances" })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Fragrance details" })).toHaveCount(0);
     await expect(page.getByLabel("Bottle size (ml)")).toHaveCount(0);

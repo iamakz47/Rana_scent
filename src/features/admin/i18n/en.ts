@@ -521,7 +521,6 @@ export const adminEn = {
     removeOption: "Remove option",
     bottleSize: "Bottle size (ml)",
     bottleSizeHint: "The amount in the bottle, in millilitres.",
-    addSize: "+ Add another size",
     family: "Fragrance family",
     familyNone: "No family",
     sharedPhotos: "Product photos",

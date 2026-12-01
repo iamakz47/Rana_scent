@@ -404,10 +404,14 @@ function OptionRows({
                 />
               </Field>
             </div>
-          ) : !single ? (
+          ) : null}
+          {/* The option name still works for a fragrance bottle too (e.g. to
+              rename a size, or for an option that isn't a plain size), it's
+              just optional once a bottle size is given. */}
+          {!single ? (
             <div className="mb-3 grid gap-3 sm:grid-cols-2">
               <Field label={c.optionName} htmlFor={`${row.key}-la`}>
-                <TextInput id={`${row.key}-la`} dir="rtl" lang="ar" required maxLength={60} value={row.label_ar} onChange={(e) => onChange(row.key, { label_ar: e.target.value })} />
+                <TextInput id={`${row.key}-la`} dir="rtl" lang="ar" required={!sizeMode} maxLength={60} value={row.label_ar} onChange={(e) => onChange(row.key, { label_ar: e.target.value })} />
               </Field>
               <Field label={c.optionNameEn} htmlFor={`${row.key}-le`}>
                 <TextInput id={`${row.key}-le`} dir="ltr" lang="en" maxLength={60} value={row.label_en} onChange={(e) => onChange(row.key, { label_en: e.target.value })} />
@@ -461,7 +465,7 @@ function OptionRows({
         </div>
       ))}
       <button type="button" className={cn(adminButton("ghost", "sm"), "px-0 underline underline-offset-4")} onClick={onAdd}>
-        {sizeMode ? c.addSize : c.addOption}
+        {c.addOption}
       </button>
     </div>
   );

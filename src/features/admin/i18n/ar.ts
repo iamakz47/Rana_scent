@@ -523,7 +523,6 @@ export const adminAr: AdminDictionary = {
     removeOption: "حذف الخيار",
     bottleSize: "حجم العبوة (مل)",
     bottleSizeHint: "الكمية داخل العبوة، بالمليلتر.",
-    addSize: "+ إضافة حجم آخر",
     family: "العائلة العطرية",
     familyNone: "بدون عائلة",
     sharedPhotos: "صور المنتج",
