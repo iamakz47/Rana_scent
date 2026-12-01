@@ -89,7 +89,10 @@ checks(check_name, ok, detail) as (
   union all
   select 'categories (3)', count(*) = 3, string_agg(slug, ', ' order by position) from public.categories
   union all
-  select 'scent families (5)', count(*) = 5, string_agg(slug, ', ' order by position) from public.scent_families
+  -- Phase 8 added 13 more families (18 total); this only checks the
+  -- original five are still there. See phase8_verify.sql for the full count.
+  select 'original five scent families kept', count(*) >= 5, string_agg(slug, ', ' order by position) from public.scent_families
+  where slug in ('oud', 'musk', 'floral', 'fresh', 'woody')
   union all
   select 'site photos registered (6)', count(*) = 6, count(*)::text from public.media_assets where bucket = 'static'
   union all
