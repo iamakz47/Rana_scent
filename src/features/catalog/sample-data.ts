@@ -117,6 +117,7 @@ function refill(
         label: { ar: "200 مل", en: "200 ml" },
         priceFils,
         stock: stock[0],
+        sizeMl: 200,
       },
       {
         id: `${id}-500`,
@@ -124,6 +125,7 @@ function refill(
         label: { ar: "500 مل", en: "500 ml" },
         priceFils: priceFils * 2,
         stock: stock[1],
+        sizeMl: 500,
       },
     ],
     isSample: true,

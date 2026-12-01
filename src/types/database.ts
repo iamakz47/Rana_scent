@@ -633,14 +633,14 @@ isOneToOne: false
                   ]
                 },"product_variants": {
                   Row: {
-                    "color_hex": string | null,"compare_at_fils": number | null,"created_at": string,"id": string,"is_active": boolean,"label_ar": string,"label_en": string,"position": number,"price_fils": number,"product_id": string,"sku": string,"updated_at": string
+                    "color_hex": string | null,"compare_at_fils": number | null,"created_at": string,"id": string,"is_active": boolean,"label_ar": string,"label_en": string,"position": number,"price_fils": number,"product_id": string,"size_ml": number | null,"sku": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "color_hex"?: string | null,"compare_at_fils"?: number | null,"created_at"?: string,"id"?: string,"is_active"?: boolean,"label_ar": string,"label_en": string,"position"?: number,"price_fils": number,"product_id": string,"sku": string,"updated_at"?: string
+                    "color_hex"?: string | null,"compare_at_fils"?: number | null,"created_at"?: string,"id"?: string,"is_active"?: boolean,"label_ar": string,"label_en": string,"position"?: number,"price_fils": number,"product_id": string,"size_ml"?: number | null,"sku": string,"updated_at"?: string
                   }
                   Update: {
-                    "color_hex"?: string | null,"compare_at_fils"?: number | null,"created_at"?: string,"id"?: string,"is_active"?: boolean,"label_ar"?: string,"label_en"?: string,"position"?: number,"price_fils"?: number,"product_id"?: string,"sku"?: string,"updated_at"?: string
+                    "color_hex"?: string | null,"compare_at_fils"?: number | null,"created_at"?: string,"id"?: string,"is_active"?: boolean,"label_ar"?: string,"label_en"?: string,"position"?: number,"price_fils"?: number,"product_id"?: string,"size_ml"?: number | null,"sku"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {

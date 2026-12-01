@@ -7,6 +7,7 @@ import { ProductVisual } from "@/components/brand/product-visual";
 import { GOLD_HEX, scentHex } from "@/components/brand/scent-colors";
 import { ButtonLink } from "@/components/ui/button";
 import { ChevronIcon } from "@/components/ui/icons";
+import { formatMl } from "@/features/catalog/product-details";
 import type { Product } from "@/features/catalog/types";
 import { useI18n } from "@/i18n/client";
 import { localePath } from "@/i18n/config";
@@ -17,6 +18,8 @@ import { cn } from "@/lib/cn";
 type Refill = Pick<Product, "id" | "slug" | "name" | "tagline" | "scentFamily" | "notes"> & {
   priceFils: number;
   image?: string;
+  // The bottle size, only when every size of this fragrance is the same one.
+  sizeMl?: number;
 };
 
 const noteKeys = ["top", "heart", "base"] as const;
@@ -123,10 +126,12 @@ export function ScentLibrary({ refills }: { refills: Refill[] }) {
                   style={{ background: `color-mix(in oklab, ${tint} 20%, transparent)` }}
                 />
                 <div className="relative">
-                  {active.scentFamily && (
+                  {(active.scentFamily || active.sizeMl) && (
                     <p className="flex items-center gap-2 text-step--1 font-medium text-ink-soft">
-                      <span aria-hidden className="h-px w-8" style={{ background: tint }} />
-                      {dict.families[active.scentFamily]}
+                      {active.scentFamily && <span aria-hidden className="h-px w-8" style={{ background: tint }} />}
+                      {active.scentFamily && dict.families[active.scentFamily]}
+                      {active.scentFamily && active.sizeMl ? <span aria-hidden>·</span> : null}
+                      {active.sizeMl ? formatMl(active.sizeMl, locale) : null}
                     </p>
                   )}
                   <p className="mt-3 font-display text-step-3 text-ink">{active.name[locale]}</p>
@@ -222,10 +227,12 @@ export function ScentLibrary({ refills }: { refills: Refill[] }) {
                     </div>
 
                     <span className="flex flex-1 flex-col gap-3 p-5">
-                      {refill.scentFamily && (
+                      {(refill.scentFamily || refill.sizeMl) && (
                         <span className="inline-flex items-center gap-2 text-step--1 font-medium text-ink-soft">
-                          <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: color }} />
-                          {dict.families[refill.scentFamily]}
+                          {refill.scentFamily && <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: color }} />}
+                          {refill.scentFamily && dict.families[refill.scentFamily]}
+                          {refill.scentFamily && refill.sizeMl ? <span aria-hidden>·</span> : null}
+                          {refill.sizeMl ? formatMl(refill.sizeMl, locale) : null}
                         </span>
                       )}
                       <span className="font-display text-step-2 leading-tight text-ink">{refill.name[locale]}</span>

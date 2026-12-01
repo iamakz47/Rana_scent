@@ -9,6 +9,7 @@ import { WishlistButton } from "@/features/wishlist/wishlist-button";
 import type { Dictionary } from "@/i18n/dictionaries";
 import { localePath, type Locale } from "@/i18n/config";
 import { cn } from "@/lib/cn";
+import { formatMl } from "../product-details";
 import { lowestPrice, productStock, variantImages, type Product, type ProductVariant } from "../types";
 import { QuickAdd } from "./quick-add";
 import { BagIcon } from "@/components/ui/icons";
@@ -40,6 +41,11 @@ export function ProductCardView({
   const stock = color ? color.stock : productStock(product);
   const multiplePrices = !color && new Set(product.variants.map((v) => v.priceFils)).size > 1;
   const accent = product.scentFamily ? scentHex[product.scentFamily] : GOLD_HEX;
+  // A fragrance bottle's size, shown only when the card points at one size
+  // (a colour, or every variant sharing the same size); several sizes are
+  // chosen on the product page instead.
+  const distinctSizes = new Set(product.variants.map((v) => v.sizeMl));
+  const sizeMl = product.type === "refill" ? color?.sizeMl ?? (distinctSizes.size === 1 ? [...distinctSizes][0] : undefined) : undefined;
   const href = localePath(locale, `/products/${product.slug}`) + (color ? `?color=${encodeURIComponent(color.sku)}` : "");
   const image = variantImages(product, color)[0];
 
@@ -95,10 +101,12 @@ export function ProductCardView({
 
       <div className="flex flex-1 items-start justify-between gap-3 px-1 pt-4">
         <div className="min-w-0">
-          {product.scentFamily && (
+          {(product.scentFamily || sizeMl) && (
             <p className="mb-1 flex items-center gap-2 text-step--1 text-ink-soft">
-              <span aria-hidden className="h-px w-5" style={{ background: accent }} />
-              {dict.families[product.scentFamily]}
+              {product.scentFamily && <span aria-hidden className="h-px w-5" style={{ background: accent }} />}
+              {product.scentFamily && dict.families[product.scentFamily]}
+              {product.scentFamily && sizeMl ? <span aria-hidden>·</span> : null}
+              {sizeMl ? formatMl(sizeMl, locale) : null}
             </p>
           )}
           <h3 className={cn("font-display leading-tight text-ink", size === "feature" ? "text-step-3" : "text-step-2")}>

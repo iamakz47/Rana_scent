@@ -130,6 +130,7 @@ export default async function HomePage() {
           notes: refill.notes,
           priceFils: lowestPrice(refill),
           image: refill.images[0]?.src,
+          sizeMl: new Set(refill.variants.map((v) => v.sizeMl)).size === 1 ? refill.variants[0]?.sizeMl : undefined,
         }))}
       />
     ),

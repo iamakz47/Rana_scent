@@ -114,6 +114,7 @@ export function toProductValues(row: NonNullable<Awaited<ReturnType<typeof getAd
         on_hand: variant.inventory?.on_hand ?? 0,
         stock: String(variant.inventory?.on_hand ?? 0),
         color_hex: (variant as { color_hex?: string | null }).color_hex ?? "",
+        size_ml: String((variant as { size_ml?: number | null }).size_ml ?? ""),
         media: mediaFor(row, variant.id),
       })),
     // Shared photos: those not attached to a colour.
@@ -143,7 +144,7 @@ export function toProductOptions(options: Awaited<ReturnType<typeof getProductFo
   const name = (row: { name_ar: string; name_en: string }) => (locale === "ar" ? row.name_ar : row.name_en);
   return {
     categories: options.categories.map((c) => ({ id: c.id, name: name(c) })),
-    scents: options.scents.map((s) => ({ id: s.id, name: name(s) })),
+    scents: options.scents.map((s) => ({ id: s.id, name: name(s), slug: s.slug })),
     products: options.products.map((p) => ({ id: p.id, name: name(p), type: p.type })),
     library: options.media.map((asset) => ({
       id: asset.id,
