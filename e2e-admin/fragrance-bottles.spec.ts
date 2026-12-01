@@ -29,7 +29,7 @@ test.describe.serial("type-aware product editor", () => {
     await page.goto("/en/admin/products/new");
     await page.waitForLoadState("networkidle");
     await expect(page.getByRole("heading", { name: "4. Specifications & description" })).toBeVisible();
-    await expect(page.getByLabel("Coverage")).toBeVisible();
+    await expect(page.locator("#spec_coverage_ar")).toBeVisible();
     await expect(page.getByRole("button", { name: "+ Add colour" })).toBeVisible();
     await expect(page.getByLabel("Number of free fragrances")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Fragrance details" })).toHaveCount(0);
@@ -45,7 +45,7 @@ test.describe.serial("type-aware product editor", () => {
     // Diffuser-only fields are gone; the description stays.
     await expect(page.getByRole("heading", { name: "4. Specifications & description" })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "4. Description" })).toBeVisible();
-    await expect(page.getByLabel("Coverage")).toHaveCount(0);
+    await expect(page.locator("#spec_coverage_ar")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "+ Add colour" })).toHaveCount(0);
     await expect(page.getByLabel("Number of free fragrances")).toHaveCount(0);
     await expect(page.getByLabel("Can be chosen as a free fragrance")).toBeVisible();
