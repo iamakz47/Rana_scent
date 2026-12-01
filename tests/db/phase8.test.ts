@@ -116,7 +116,7 @@ describe("fragrance bottle sizes", () => {
     const bad = await manager.client.rpc("save_product", {
       payload: {
         slug: `p8-${uid().slice(0, 8)}`, type: "refill", name_ar: "x", name_en: "x",
-        variants: [{ sku: `RS-P8X-${tag()}`, label_ar: "x", label_en: "x", price_fils: 1000, size_ml: "999999" }],
+        variants: [{ sku: `RS-P8X-${tag()}`, label_ar: "x", label_en: "x", price_fils: 1000, size_ml: "25000" }],
       },
     });
     expect(bad.error?.code).toBe("23514");
