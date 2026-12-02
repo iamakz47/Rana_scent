@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { localePath } from "@/i18n/config";
+import { readableOn, scentHex } from "@/components/brand/scent-colors";
 import { cn } from "@/lib/cn";
 import { useAdminI18n } from "@/features/admin/i18n/client";
 import type { PickerAsset } from "@/features/admin/media/media-picker";
@@ -41,6 +42,8 @@ export type VariantValue = {
   color_hex?: string;
   stock?: string;
   media?: string[];
+  // Fragrance bottles: this option's size, in millilitres.
+  size_ml?: string;
 };
 
 export type ProductValues = {
@@ -83,7 +86,7 @@ export type ProductValues = {
 
 export type ProductOptions = {
   categories: Array<{ id: string; name: string }>;
-  scents: Array<{ id: string; name: string }>;
+  scents: Array<{ id: string; name: string; slug: string }>;
   products: Array<{ id: string; name: string; type: string }>;
   library: PickerAsset[];
 };
@@ -122,6 +125,57 @@ function CheckboxGroup({
           onChange={(e) => toggle(option.id, e.target.checked)}
         />
       ))}
+    </div>
+  );
+}
+
+// A single fragrance family, picked from pills with a colour dot — never a
+// typed hex code. At most one is kept (name="scents" still posts an array,
+// with zero or one id, so the save RPC needs no change).
+function FamilyPicker({
+  options,
+  initial,
+  noneLabel,
+}: {
+  options: Array<{ id: string; name: string; slug: string }>;
+  initial: string;
+  noneLabel: string;
+}) {
+  const [selected, setSelected] = useState(initial);
+  return (
+    <div className="flex flex-wrap gap-2">
+      <input type="hidden" name="scents" value={JSON.stringify(selected ? [selected] : [])} />
+      <button
+        type="button"
+        aria-pressed={selected === ""}
+        onClick={() => setSelected("")}
+        className={cn(
+          "inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-step--1 transition-colors duration-300",
+          selected === "" ? "border-ink bg-ink text-canvas" : "border-ink/12 text-ink-soft hover:border-ink/25",
+        )}
+      >
+        {noneLabel}
+      </button>
+      {options.map((option) => {
+        const hex = scentHex[option.slug as keyof typeof scentHex] ?? "#b8b8b8";
+        const on = selected === option.id;
+        return (
+          <button
+            key={option.id}
+            type="button"
+            aria-pressed={on}
+            onClick={() => setSelected(option.id)}
+            style={on ? { background: hex, borderColor: hex, color: readableOn(hex) } : undefined}
+            className={cn(
+              "inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-step--1 transition-colors duration-300",
+              on ? "" : "border-ink/12 text-ink hover:border-ink/25",
+            )}
+          >
+            <span aria-hidden className="size-3 rounded-full border border-ink/15" style={{ background: hex }} />
+            {option.name}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -311,16 +365,19 @@ function ColorCard({
 }
 
 // Price and stock for products without colours: one item, or a few options
-// such as sizes.
+// such as sizes. For fragrance bottles (sizeMode) each row is a bottle size
+// in millilitres instead of a free-text option name.
 function OptionRows({
   rows,
   canAdjust,
+  sizeMode,
   onChange,
   onAdd,
   onRemove,
 }: {
   rows: VariantValue[];
   canAdjust: boolean;
+  sizeMode?: boolean;
   onChange: (key: string, patch: Partial<VariantValue>) => void;
   onAdd: () => void;
   onRemove: (key: string) => void;
@@ -332,10 +389,29 @@ function OptionRows({
     <div className="space-y-3">
       {rows.map((row, index) => (
         <div key={row.key} className={cn(!single && "rounded-xl border border-ink/10 bg-surface/50 p-4")} data-testid="option-row">
+          {sizeMode ? (
+            <div className="mb-3 max-w-[12rem]">
+              <Field label={c.bottleSize} htmlFor={`${row.key}-ml`} hint={c.bottleSizeHint}>
+                <TextInput
+                  id={`${row.key}-ml`}
+                  type="number"
+                  min={1}
+                  max={20000}
+                  dir="ltr"
+                  placeholder="100"
+                  value={row.size_ml ?? ""}
+                  onChange={(e) => onChange(row.key, { size_ml: e.target.value })}
+                />
+              </Field>
+            </div>
+          ) : null}
+          {/* The option name still works for a fragrance bottle too (e.g. to
+              rename a size, or for an option that isn't a plain size), it's
+              just optional once a bottle size is given. */}
           {!single ? (
             <div className="mb-3 grid gap-3 sm:grid-cols-2">
               <Field label={c.optionName} htmlFor={`${row.key}-la`}>
-                <TextInput id={`${row.key}-la`} dir="rtl" lang="ar" required maxLength={60} value={row.label_ar} onChange={(e) => onChange(row.key, { label_ar: e.target.value })} />
+                <TextInput id={`${row.key}-la`} dir="rtl" lang="ar" required={!sizeMode} maxLength={60} value={row.label_ar} onChange={(e) => onChange(row.key, { label_ar: e.target.value })} />
               </Field>
               <Field label={c.optionNameEn} htmlFor={`${row.key}-le`}>
                 <TextInput id={`${row.key}-le`} dir="ltr" lang="en" maxLength={60} value={row.label_en} onChange={(e) => onChange(row.key, { label_en: e.target.value })} />
@@ -444,7 +520,8 @@ export function ProductEditor({
     // Colours show their own price only when it differs from the base price.
     return values.variants.map((v) => (initialColorMode && v.price === values.variants[0].price ? { ...v, price: "" } : v));
   });
-  const colorMode = variants.some((v) => v.color_hex);
+  // Fragrance bottles never use device colours, whatever the variants hold.
+  const colorMode = type !== "refill" && variants.some((v) => v.color_hex);
   const [showEnglish, setShowEnglish] = useState(simpleSpecKeys.some((key) => values.simple_specs[key].en));
   const [descTab, setDescTab] = useState<"ar" | "en">("ar");
   const [advancedOpen, setAdvancedOpen] = useState(Boolean(state.fieldErrors?.slug));
@@ -478,19 +555,26 @@ export function ProductEditor({
         : [{ key: newKey(), sku: randomSku(), label_ar: "", label_en: "", price: basePrice, compare_at: "", is_active: true, stock: "0", color_hex: "", media: [] }];
     });
 
+  const sizeMode = type === "refill";
   // What is posted: every variant with its final price, and photos with
   // their colour (matched by SKU so new colours work in the same save).
-  const posted = variants.map((v) => ({
-    id: v.id ?? "",
-    sku: v.sku,
-    label_ar: v.label_ar || (colorMode ? "" : "قياسي"),
-    label_en: v.label_en || (v.label_ar ? "" : colorMode ? "" : "Standard"),
-    price: colorMode ? v.price.trim() || basePrice : v.price,
-    compare_at: v.compare_at,
-    is_active: v.is_active,
-    color_hex: v.color_hex ?? "",
-    stock: canAdjust ? (v.stock ?? "") : "",
-  }));
+  // A fragrance bottle's label is its size when the owner hasn't typed one.
+  const posted = variants.map((v) => {
+    const sizeAr = sizeMode && v.size_ml ? `${v.size_ml} مل` : "";
+    const sizeEn = sizeMode && v.size_ml ? `${v.size_ml} ml` : "";
+    return {
+      id: v.id ?? "",
+      sku: v.sku,
+      label_ar: v.label_ar || sizeAr || (colorMode ? "" : "قياسي"),
+      label_en: v.label_en || sizeEn || (v.label_ar ? "" : colorMode ? "" : "Standard"),
+      price: colorMode ? v.price.trim() || basePrice : v.price,
+      compare_at: v.compare_at,
+      is_active: v.is_active,
+      color_hex: v.color_hex ?? "",
+      size_ml: sizeMode ? v.size_ml ?? "" : "",
+      stock: canAdjust ? (v.stock ?? "") : "",
+    };
+  });
   // Colour photos are linked to their colour; a photo can belong to one colour.
   const colorMedia = colorMode
     ? variants
@@ -501,7 +585,6 @@ export function ProductEditor({
   const mediaPayload = [...sharedOnly, ...colorMedia.map((m) => m.media_id)];
   const mediaVariants = colorMedia;
 
-  const familyField = type === "refill" || type === "bundle";
   const statusNow = values.status;
 
   return (
@@ -564,11 +647,12 @@ export function ProductEditor({
             <OptionRows
               rows={variants}
               canAdjust={canAdjust}
+              sizeMode={sizeMode}
               onChange={patch}
               onAdd={() =>
                 setVariants((current) => [
                   ...current.map((v) => (v.label_ar ? v : { ...v, label_ar: "" })),
-                  { key: newKey(), sku: randomSku(), label_ar: "", label_en: "", price: current[0]?.price ?? "", compare_at: "", is_active: true, stock: "0", color_hex: "", media: [] },
+                  { key: newKey(), sku: randomSku(), label_ar: "", label_en: "", price: current[0]?.price ?? "", compare_at: "", is_active: true, stock: "0", color_hex: "", size_ml: "", media: [] },
                 ])
               }
               onRemove={removeVariant}
@@ -586,124 +670,137 @@ export function ProductEditor({
               <p className="mb-3 text-[0.78rem] text-ink-soft">{c.sharedPhotosHint}</p>
               <PhotoPicker value={shared} onChange={setShared} library={library} onUploaded={addToLibrary} label={c.sharedPhotos} testId="shared-photos" />
             </div>
-            <div className="border-t border-ink/8 pt-5">
-              <p className="text-step--1 font-medium text-ink">{c.colors}</p>
-              <p className="mb-3 text-[0.78rem] text-ink-soft">{colorMode ? c.colorsHint : c.noColorsYet}</p>
-              {colorMode ? (
-                <div className="grid gap-4 lg:grid-cols-2">
-                  {variants.map((v, index) => (
-                    <ColorCard
-                      key={v.key}
-                      value={v}
-                      index={index}
-                      isDefault={index === 0}
-                      canAdjust={canAdjust}
-                      library={library}
-                      onUploaded={addToLibrary}
-                      onChange={(change) => patch(v.key, change)}
-                      onRemove={() => removeVariant(v.key)}
-                      onMakeDefault={() => setVariants((current) => [v, ...current.filter((x) => x.key !== v.key)])}
-                    />
-                  ))}
-                </div>
-              ) : null}
-              <button type="button" className={cn(adminButton("outline", "sm"), "mt-3")} onClick={addColor}>
-                {c.addColor}
-              </button>
-            </div>
+            {/* Fragrance bottles don't have device colours. */}
+            {type !== "refill" ? (
+              <div className="border-t border-ink/8 pt-5">
+                <p className="text-step--1 font-medium text-ink">{c.colors}</p>
+                <p className="mb-3 text-[0.78rem] text-ink-soft">{colorMode ? c.colorsHint : c.noColorsYet}</p>
+                {colorMode ? (
+                  <div className="grid gap-4 lg:grid-cols-2">
+                    {variants.map((v, index) => (
+                      <ColorCard
+                        key={v.key}
+                        value={v}
+                        index={index}
+                        isDefault={index === 0}
+                        canAdjust={canAdjust}
+                        library={library}
+                        onUploaded={addToLibrary}
+                        onChange={(change) => patch(v.key, change)}
+                        onRemove={() => removeVariant(v.key)}
+                        onMakeDefault={() => setVariants((current) => [v, ...current.filter((x) => x.key !== v.key)])}
+                      />
+                    ))}
+                  </div>
+                ) : null}
+                <button type="button" className={cn(adminButton("outline", "sm"), "mt-3")} onClick={addColor}>
+                  {c.addColor}
+                </button>
+              </div>
+            ) : null}
           </div>
         </Panel>
 
-        {/* 4. Specifications & description */}
-        <Panel title={c.sections.specs} description={c.specsHint}>
+        {/* 4. Specifications (diffusers only; fragrance bottles and
+            accessories don't need coverage, installation or a screen) and
+            the description (every product type). */}
+        <Panel title={type === "diffuser" ? c.sections.specs : c.sections.description} description={type === "diffuser" ? c.specsHint : undefined}>
           <div className="space-y-6">
-            <div className="grid gap-4 sm:grid-cols-2">
-              {simpleSpecKeys.map((key) =>
-                key === "color" && colorMode ? (
-                  <div key={key} className="min-w-0">
-                    <p className="mb-1.5 text-step--1 font-medium text-ink">{c.specLabels.color}</p>
-                    <p className="rounded-xl border border-dashed border-ink/15 px-3 py-2 text-step--1 text-ink-soft">{c.colorFromVariants}</p>
-                    <input type="hidden" name="spec_color_ar" value={values.simple_specs.color.ar} />
-                    <input type="hidden" name="spec_color_en" value={values.simple_specs.color.en} />
-                  </div>
-                ) : (
-                  <div key={key} className="min-w-0 space-y-2">
-                    <Field label={c.specLabels[key]} htmlFor={`spec_${key}_ar`}>
-                      <TextInput
-                        id={`spec_${key}_ar`}
-                        name={`spec_${key}_ar`}
-                        dir="rtl"
-                        lang="ar"
-                        maxLength={400}
-                        placeholder={c.specExamples[key]}
-                        defaultValue={values.simple_specs[key].ar}
-                      />
-                    </Field>
-                    <div className={showEnglish ? "" : "hidden"}>
-                      <TextInput
-                        aria-label={`${c.specLabels[key]} (${t.common.english})`}
-                        name={`spec_${key}_en`}
-                        dir="ltr"
-                        lang="en"
-                        maxLength={400}
-                        defaultValue={values.simple_specs[key].en}
-                      />
-                    </div>
-                  </div>
-                ),
-              )}
-            </div>
-            <Checkbox label={c.showEnglish} checked={showEnglish} onChange={(e) => setShowEnglish(e.target.checked)} />
+            {type === "diffuser" ? (
+              <>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {simpleSpecKeys.map((key) =>
+                    key === "color" && colorMode ? (
+                      <div key={key} className="min-w-0">
+                        <p className="mb-1.5 text-step--1 font-medium text-ink">{c.specLabels.color}</p>
+                        <p className="rounded-xl border border-dashed border-ink/15 px-3 py-2 text-step--1 text-ink-soft">{c.colorFromVariants}</p>
+                        <input type="hidden" name="spec_color_ar" value={values.simple_specs.color.ar} />
+                        <input type="hidden" name="spec_color_en" value={values.simple_specs.color.en} />
+                      </div>
+                    ) : (
+                      <div key={key} className="min-w-0 space-y-2">
+                        <Field label={c.specLabels[key]} htmlFor={`spec_${key}_ar`}>
+                          <TextInput
+                            id={`spec_${key}_ar`}
+                            name={`spec_${key}_ar`}
+                            dir="rtl"
+                            lang="ar"
+                            maxLength={400}
+                            placeholder={c.specExamples[key]}
+                            defaultValue={values.simple_specs[key].ar}
+                          />
+                        </Field>
+                        <div className={showEnglish ? "" : "hidden"}>
+                          <TextInput
+                            aria-label={`${c.specLabels[key]} (${t.common.english})`}
+                            name={`spec_${key}_en`}
+                            dir="ltr"
+                            lang="en"
+                            maxLength={400}
+                            defaultValue={values.simple_specs[key].en}
+                          />
+                        </div>
+                      </div>
+                    ),
+                  )}
+                </div>
+                <Checkbox label={c.showEnglish} checked={showEnglish} onChange={(e) => setShowEnglish(e.target.checked)} />
+              </>
+            ) : null}
 
-            <div>
-              <p className="mb-1 text-step--1 font-medium text-ink">{c.dimensions}</p>
-              <p className="mb-3 text-[0.78rem] text-ink-soft">{c.dimensionsHint}</p>
-              <div className="grid gap-4 sm:grid-cols-3">
-                <Field label={c.dimensionLength} htmlFor="length_cm">
-                  <TextInput
-                    id="length_cm"
-                    name="length_cm"
-                    type="number"
-                    inputMode="decimal"
-                    dir="ltr"
-                    min={0.1}
-                    max={1000000}
-                    step="any"
-                    placeholder={c.dimensionPlaceholder}
-                    defaultValue={values.dimensions.length}
-                  />
-                </Field>
-                <Field label={c.dimensionWidth} htmlFor="width_cm">
-                  <TextInput
-                    id="width_cm"
-                    name="width_cm"
-                    type="number"
-                    inputMode="decimal"
-                    dir="ltr"
-                    min={0.1}
-                    max={1000000}
-                    step="any"
-                    placeholder={c.dimensionPlaceholder}
-                    defaultValue={values.dimensions.width}
-                  />
-                </Field>
-                <Field label={c.dimensionHeight} htmlFor="height_cm">
-                  <TextInput
-                    id="height_cm"
-                    name="height_cm"
-                    type="number"
-                    inputMode="decimal"
-                    dir="ltr"
-                    min={0.1}
-                    max={1000000}
-                    step="any"
-                    placeholder={c.dimensionPlaceholder}
-                    defaultValue={values.dimensions.height}
-                  />
-                </Field>
+            {/* Dimensions describe the device's box, not a fragrance bottle
+                or an accessory. */}
+            {type === "diffuser" ? (
+              <div>
+                <p className="mb-1 text-step--1 font-medium text-ink">{c.dimensions}</p>
+                <p className="mb-3 text-[0.78rem] text-ink-soft">{c.dimensionsHint}</p>
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <Field label={c.dimensionLength} htmlFor="length_cm">
+                    <TextInput
+                      id="length_cm"
+                      name="length_cm"
+                      type="number"
+                      inputMode="decimal"
+                      dir="ltr"
+                      min={0.1}
+                      max={1000000}
+                      step="any"
+                      placeholder={c.dimensionPlaceholder}
+                      defaultValue={values.dimensions.length}
+                    />
+                  </Field>
+                  <Field label={c.dimensionWidth} htmlFor="width_cm">
+                    <TextInput
+                      id="width_cm"
+                      name="width_cm"
+                      type="number"
+                      inputMode="decimal"
+                      dir="ltr"
+                      min={0.1}
+                      max={1000000}
+                      step="any"
+                      placeholder={c.dimensionPlaceholder}
+                      defaultValue={values.dimensions.width}
+                    />
+                  </Field>
+                  <Field label={c.dimensionHeight} htmlFor="height_cm">
+                    <TextInput
+                      id="height_cm"
+                      name="height_cm"
+                      type="number"
+                      inputMode="decimal"
+                      dir="ltr"
+                      min={0.1}
+                      max={1000000}
+                      step="any"
+                      placeholder={c.dimensionPlaceholder}
+                      defaultValue={values.dimensions.height}
+                    />
+                  </Field>
+                </div>
+                {state.fieldErrors?.dimensions ? <p className="mt-2 text-step--1 text-[#86352b]">{c.dimensionsError}</p> : null}
               </div>
-              {state.fieldErrors?.dimensions ? <p className="mt-2 text-step--1 text-[#86352b]">{c.dimensionsError}</p> : null}
-            </div>
+            ) : null}
 
             <div>
               <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
@@ -745,6 +842,22 @@ export function ProductEditor({
             </div>
           </div>
         </Panel>
+
+        {/* Fragrance bottles: family (one, from a colour-coded list — never a
+            typed hex code) and the top/heart/base notes. */}
+        {type === "refill" ? (
+          <Panel title={c.sections.fragrance}>
+            <div className="space-y-5">
+              <fieldset>
+                <legend className="mb-1.5 text-step--1 font-medium text-ink">{c.family}</legend>
+                <FamilyPicker options={options.scents} initial={values.scents[0] ?? ""} noneLabel={c.familyNone} />
+              </fieldset>
+              <BilingualFields name="notes_top" label={t.products.notesTop} values={values.notes.top} maxLength={80} labels={labels} />
+              <BilingualFields name="notes_heart" label={t.products.notesHeart} values={values.notes.heart} maxLength={80} labels={labels} />
+              <BilingualFields name="notes_base" label={t.products.notesBase} values={values.notes.base} maxLength={80} labels={labels} />
+            </div>
+          </Panel>
+        ) : null}
 
         {/* 5. Free fragrances */}
         {type === "diffuser" || type === "refill" ? (
@@ -798,10 +911,13 @@ export function ProductEditor({
               maxLength={200}
               labels={labels}
             />
-            <fieldset>
-              <legend className="mb-2 text-step--1 font-medium text-ink">{t.products.scents}</legend>
-              <CheckboxGroup name="scents" asJson options={options.scents.map((s) => ({ id: s.id, label: s.name }))} initial={values.scents} />
-            </fieldset>
+            {/* Fragrance bottles pick their one family above, not here. */}
+            {type !== "refill" ? (
+              <fieldset>
+                <legend className="mb-2 text-step--1 font-medium text-ink">{t.products.scents}</legend>
+                <CheckboxGroup name="scents" asJson options={options.scents.map((s) => ({ id: s.id, label: s.name }))} initial={values.scents} />
+              </fieldset>
+            ) : null}
             <fieldset>
               <legend className="mb-2 text-step--1 font-medium text-ink">{t.products.spaces}</legend>
               <CheckboxGroup name="spaces" options={spaces.map((space) => ({ id: space, label: t.spaces[space] ?? space }))} initial={values.spaces} />
@@ -819,7 +935,10 @@ export function ProductEditor({
                 />
               )}
             </fieldset>
-            {familyField || values.notes.top.ar || values.notes.top.en ? (
+            {/* Fragrance bottles edit their notes above. This only keeps
+                notes a diffuser or accessory already had before it was
+                changed to this type, so nothing already saved is lost. */}
+            {type !== "refill" && (values.notes.top.ar || values.notes.top.en) ? (
               <div className="space-y-3">
                 <p className="text-step--1 font-medium text-ink">{t.products.notes}</p>
                 <BilingualFields name="notes_top" label={t.products.notesTop} values={values.notes.top} maxLength={80} labels={labels} />

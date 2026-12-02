@@ -22,6 +22,8 @@ export const variantSchema = z
     is_active: z.boolean().default(true),
     // Colour variants: swatch colour, and the stock the owner wants on hand.
     color_hex: z.union([z.string().regex(/^#[0-9A-Fa-f]{6}$/), z.literal("")]).optional(),
+    // Fragrance bottles: this variant's size, in millilitres.
+    size_ml: z.union([z.string().regex(/^\d{1,5}$/), z.literal("")]).optional(),
     stock: z.union([z.string().regex(/^\d{1,6}$/), z.literal("")]).optional(),
   })
   .transform((v, ctx) => {
@@ -45,6 +47,7 @@ export const variantSchema = z
       compare_at_fils: compare,
       is_active: v.is_active,
       color_hex: v.color_hex ? v.color_hex.toLowerCase() : "",
+      size_ml: v.size_ml || "",
       stock: v.stock ? Number(v.stock) : null,
     };
   });

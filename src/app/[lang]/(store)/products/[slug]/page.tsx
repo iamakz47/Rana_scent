@@ -7,7 +7,7 @@ import { ProductGallery } from "@/features/catalog/components/product-gallery";
 import { PurchasePanel } from "@/features/catalog/components/purchase-panel";
 import { SelectedColorSpec, VariantSelectionProvider } from "@/features/catalog/components/color-selection";
 import { getProduct, getProductsBySlug, getRelatedProducts, listFreeFragrances, listProducts } from "@/features/catalog/queries";
-import { boxDimensionsText, infoKeys, specRows } from "@/features/catalog/product-details";
+import { boxDimensionsText, formatMl, infoKeys, specRows } from "@/features/catalog/product-details";
 import { RichText } from "@/components/ui/rich-text";
 import { hasColorChoice, lowestPrice, productStock } from "@/features/catalog/types";
 import { localePath, locales } from "@/i18n/config";
@@ -72,6 +72,10 @@ export default async function ProductPage({ params }: PageProps<"/[lang]/product
     .map((key) => ({ key, text: product.info?.[key]?.[locale]?.trim() ?? "" }))
     .filter((section) => section.text);
   const tint = product.scentFamily ? scentHex[product.scentFamily] : GOLD_HEX;
+  // Shown only when every size on this product is the same one; otherwise
+  // the purchase panel's own size options (below) show each one.
+  const distinctSizes = new Set(product.variants.map((v) => v.sizeMl));
+  const sizeMl = product.type === "refill" && distinctSizes.size === 1 ? [...distinctSizes][0] : undefined;
   const compatibilityTitle =
     product.type === "diffuser"
       ? dict.product.fitsRefills
@@ -131,10 +135,12 @@ export default async function ProductPage({ params }: PageProps<"/[lang]/product
             <ProductGallery product={product} />
 
             <div className="lg:sticky lg:top-28 lg:self-start">
-              {product.scentFamily && (
+              {(product.scentFamily || sizeMl) && (
                 <p className="flex items-center gap-2 text-step--1 text-ink-soft">
-                  <span aria-hidden className="h-0.5 w-8 rounded-full" style={{ background: tint }} />
-                  {dict.families[product.scentFamily]}
+                  {product.scentFamily && <span aria-hidden className="h-0.5 w-8 rounded-full" style={{ background: tint }} />}
+                  {product.scentFamily && dict.families[product.scentFamily]}
+                  {product.scentFamily && sizeMl ? <span aria-hidden>·</span> : null}
+                  {sizeMl ? formatMl(sizeMl, locale) : null}
                 </p>
               )}
               <h1 className="mt-3 font-display text-step-5 leading-[1] text-ink">{product.name[locale]}</h1>

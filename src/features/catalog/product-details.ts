@@ -128,6 +128,11 @@ export type SpecLabels = Record<SimpleSpecKey, string> & {
 const number = (value: number) =>
   new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(value);
 
+// A fragrance bottle's size, in the visitor's language: "100 ml" / "100 مل".
+export function formatMl(ml: number, locale: Locale): string {
+  return `${number(ml)} ${locale === "ar" ? "مل" : "ml"}`;
+}
+
 // A text value in the visitor's language; English falls back to Arabic so
 // the owner never has to type everything twice.
 export function specText(value: Localized | undefined, locale: Locale): string {

@@ -28,6 +28,10 @@ const colorOf = (row: object) => {
   const hex = (row as { color_hex?: string | null }).color_hex;
   return hex && /^#[0-9A-Fa-f]{6}$/.test(hex) ? hex : undefined;
 };
+const sizeMlOf = (row: object) => {
+  const ml = (row as { size_ml?: number | null }).size_ml;
+  return typeof ml === "number" && ml > 0 ? ml : undefined;
+};
 
 function photos(rows: MediaRow[], product: { name_ar: string; name_en: string }) {
   return [...rows]
@@ -136,6 +140,7 @@ export async function loadSupabaseCatalog(): Promise<CatalogData> {
           compareAtFils: v.compare_at_fils ?? undefined,
           stock: v.inventory?.on_hand ?? 0,
           colorHex: colorOf(v),
+          sizeMl: sizeMlOf(v),
           images: photos(row.product_media.filter((m) => variantOf(m) === v.id), row),
         })),
       featured: row.is_featured,

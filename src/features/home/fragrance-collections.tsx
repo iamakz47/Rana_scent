@@ -4,8 +4,8 @@ import { scentFamilies, type ScentFamily } from "@/features/catalog/types";
 import type { Dictionary } from "@/i18n/dictionaries";
 import { localePath, type Locale } from "@/i18n/config";
 
-// The five fragrance families, each in its own colour. Every tile opens the
-// shop filtered to that family's refills.
+// Every fragrance family that has at least one published refill, each in
+// its own colour. Every tile opens the shop filtered to that family.
 export function FragranceCollections({
   locale,
   dict,
@@ -15,6 +15,8 @@ export function FragranceCollections({
   dict: Dictionary;
   counts: Record<ScentFamily, number>;
 }) {
+  const families = scentFamilies.filter((family) => counts[family] > 0);
+  if (families.length === 0) return null;
   return (
     <section aria-labelledby="collections-title" className="bg-surface py-20 lg:py-28">
       <div className="container-page">
@@ -26,7 +28,7 @@ export function FragranceCollections({
         </div>
 
         <ul className="scrollbar-none -mx-4 mt-10 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 lg:grid-cols-5 lg:gap-4">
-          {scentFamilies.map((family) => (
+          {families.map((family) => (
             <li key={family} className="w-[64vw] max-w-64 shrink-0 snap-start sm:w-auto sm:max-w-none">
               <Link
                 href={`${localePath(locale, "/shop")}?type=refill&family=${family}`}
