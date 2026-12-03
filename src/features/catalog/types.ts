@@ -5,7 +5,16 @@ import type { DeviceSpecs, InfoSections } from "./product-details";
 export const productTypes = ["diffuser", "refill", "bundle", "accessory"] as const;
 export type ProductType = (typeof productTypes)[number];
 
-export const scentFamilies = ["oud", "musk", "floral", "fresh", "woody"] as const;
+// The full fragrance-family palette: the five families already in use plus
+// the thirteen added for the fragrance-bottle editor. This is the single
+// list of valid family slugs — their Arabic/English labels and hex colours
+// live in src/components/brand/scent-colors.ts (scentHex) and the i18n
+// dictionaries (dict.families / dict.familyNotes); keep all three in sync.
+export const scentFamilies = [
+  "oud", "musk", "floral", "fresh", "woody",
+  "rose", "citrus", "ozonic", "aquatic", "amber",
+  "oriental", "gourmand", "musky", "spicy", "green", "fruity", "leather", "aromatic",
+] as const;
 export type ScentFamily = (typeof scentFamilies)[number];
 
 export const spaces = ["majlis", "living", "bedroom", "office", "car"] as const;
@@ -27,6 +36,8 @@ export type ProductVariant = {
   stock: number;
   // Colour variants: swatch colour (#RRGGBB) and the photos of this colour.
   colorHex?: string;
+  // Fragrance bottles: the size of this variant, in millilitres.
+  sizeMl?: number;
   images?: ProductImage[];
 };
 

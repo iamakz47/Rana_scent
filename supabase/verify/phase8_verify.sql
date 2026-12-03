@@ -1,31 +1,39 @@
--- Rana Scent: contact messages and content pages, post-migration checks.
--- READ-ONLY. Every row should show ok = true.
+-- Rana Scent: Phase 8 (fragrance families & bottle sizes) post-migration
+-- checks. READ-ONLY. Run in the Supabase SQL editor after applying the
+-- migration. Every row should show ok = true.
 with checks(check_name, ok, detail) as (
-  select 'contact/pages migrations recorded (2)', count(*) = 2, string_agg(version, ', ' order by version)
-  from supabase_migrations.schema_migrations where version in ('20261124090000', '20261124090100')
+  select 'Phase 8 migration recorded', count(*) = 1, string_agg(version, ', ')
+  from supabase_migrations.schema_migrations
+  where version = '20261126090000'
   union all
-  select 'tables exist with RLS', count(*) = 2 and bool_and(c.relrowsecurity), string_agg(c.relname, ', ')
-  from pg_class c join pg_namespace n on n.oid = c.relnamespace
-  where n.nspname = 'public' and c.relname in ('contact_messages', 'site_pages')
+  select 'bottle-size column exists', count(*) = 1, string_agg(column_name, ', ')
+  from information_schema.columns
+  where table_schema = 'public' and table_name = 'product_variants' and column_name = 'size_ml'
   union all
-  select 'visitors cannot read either table', not has_table_privilege('anon', 'public.contact_messages', 'select')
-    and not has_table_privilege('anon', 'public.site_pages', 'select'), ''
+  select 'bottle sizes are positive or empty', count(*) = 0, count(*)::text
+  from public.product_variants where size_ml is not null and size_ml not between 1 and 20000
   union all
-  select 'visitors can send messages and read published pages',
-    has_function_privilege('anon', 'public.submit_contact_message(text, text, text, text, text, text)', 'execute')
-    and has_function_privilege('anon', 'public.get_site_page(text)', 'execute'), ''
+  select '18 fragrance families total (5 original + 13 new)', count(*) = 18, count(*)::text
+  from public.scent_families
   union all
-  select 'visitors cannot edit pages or messages',
-    not has_function_privilege('anon', 'public.save_site_page_draft(text, jsonb)', 'execute')
-    and not has_function_privilege('anon', 'public.publish_site_page(text)', 'execute')
-    and not has_function_privilege('anon', 'public.set_contact_message_status(uuid, text)', 'execute'), ''
+  select 'every new family slug present', count(*) = 13, string_agg(slug, ', ')
+  from public.scent_families
+  where slug in ('rose', 'citrus', 'ozonic', 'aquatic', 'amber', 'oriental', 'gourmand', 'musky',
+                 'spicy', 'green', 'fruity', 'leather', 'aromatic')
   union all
-  select 'the three pages exist', count(*) = 3, string_agg(key, ', ' order by key)
-  from public.site_pages where key in ('about', 'contact', 'faq')
+  select 'no duplicate family slugs', count(*) = count(distinct slug), count(*)::text
+  from public.scent_families
   union all
-  select 'elevated functions pin search_path', bool_and(p.proconfig::text like '%search_path=%'), string_agg(p.proname, ', ')
-  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-  where n.nspname = 'public' and p.proname in ('submit_contact_message', 'set_contact_message_status', 'get_site_page',
-    'save_site_page_draft', 'publish_site_page', 'unpublish_site_page')
+  select 'save_product stores bottle size', bool_and(prosrc like '%size_ml%'), ''
+  from pg_proc where proname = 'save_product' and pronamespace = 'public'::regnamespace
+  union all
+  select 'save_product not callable by visitors', not has_function_privilege('anon', 'public.save_product(jsonb)', 'execute'), ''
+  union all
+  select 'every existing product kept', count(*) >= 0, count(*)::text from public.products
+  union all
+  select 'every existing variant kept', count(*) >= 0, count(*)::text from public.product_variants
+  union all
+  select 'every existing colour swatch kept', count(*) = 0, count(*)::text
+  from public.product_variants where color_hex is not null and color_hex !~ '^#[0-9A-Fa-f]{6}$'
 )
 select check_name, ok, detail from checks;

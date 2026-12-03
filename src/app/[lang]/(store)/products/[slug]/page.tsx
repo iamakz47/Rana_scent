@@ -7,7 +7,7 @@ import { ProductGallery } from "@/features/catalog/components/product-gallery";
 import { PurchasePanel } from "@/features/catalog/components/purchase-panel";
 import { SelectedColorSpec, VariantSelectionProvider } from "@/features/catalog/components/color-selection";
 import { getProduct, getProductsBySlug, getRelatedProducts, listFreeFragrances, listProducts } from "@/features/catalog/queries";
-import { infoKeys, specRows } from "@/features/catalog/product-details";
+import { boxDimensionsText, formatMl, infoKeys, specRows } from "@/features/catalog/product-details";
 import { RichText } from "@/components/ui/rich-text";
 import { hasColorChoice, lowestPrice, productStock } from "@/features/catalog/types";
 import { localePath, locales } from "@/i18n/config";
@@ -62,6 +62,7 @@ export default async function ProductPage({ params }: PageProps<"/[lang]/product
     units: dict.product.specUnits,
     upTo: dict.product.specUpTo,
   }).filter((row) => !(colors && row.key === "color"));
+  const dimensionsText = boxDimensionsText(product.deviceSpecs ?? {}, dict.product.specUnits.cm);
   // With colour variants the "Colour" row always shows the selected colour,
   // so it can never contradict the photos.
   const showColorRow = colors;
@@ -71,6 +72,10 @@ export default async function ProductPage({ params }: PageProps<"/[lang]/product
     .map((key) => ({ key, text: product.info?.[key]?.[locale]?.trim() ?? "" }))
     .filter((section) => section.text);
   const tint = product.scentFamily ? scentHex[product.scentFamily] : GOLD_HEX;
+  // Shown only when every size on this product is the same one; otherwise
+  // the purchase panel's own size options (below) show each one.
+  const distinctSizes = new Set(product.variants.map((v) => v.sizeMl));
+  const sizeMl = product.type === "refill" && distinctSizes.size === 1 ? [...distinctSizes][0] : undefined;
   const compatibilityTitle =
     product.type === "diffuser"
       ? dict.product.fitsRefills
@@ -130,10 +135,12 @@ export default async function ProductPage({ params }: PageProps<"/[lang]/product
             <ProductGallery product={product} />
 
             <div className="lg:sticky lg:top-28 lg:self-start">
-              {product.scentFamily && (
+              {(product.scentFamily || sizeMl) && (
                 <p className="flex items-center gap-2 text-step--1 text-ink-soft">
-                  <span aria-hidden className="h-0.5 w-8 rounded-full" style={{ background: tint }} />
-                  {dict.families[product.scentFamily]}
+                  {product.scentFamily && <span aria-hidden className="h-0.5 w-8 rounded-full" style={{ background: tint }} />}
+                  {product.scentFamily && dict.families[product.scentFamily]}
+                  {product.scentFamily && sizeMl ? <span aria-hidden>·</span> : null}
+                  {sizeMl ? formatMl(sizeMl, locale) : null}
                 </p>
               )}
               <h1 className="mt-3 font-display text-step-5 leading-[1] text-ink">{product.name[locale]}</h1>
@@ -164,12 +171,12 @@ export default async function ProductPage({ params }: PageProps<"/[lang]/product
                 </section>
               )}
 
-              {(product.type === "diffuser" || structured.length > 0 || extraSpecs.length > 0 || showColorRow) && (
+              {(product.type === "diffuser" || structured.length > 0 || extraSpecs.length > 0 || showColorRow || dimensionsText) && (
                 <section aria-labelledby="specs-title" className="mt-10 border-t border-ink/10 pt-8">
                   <h2 id="specs-title" className="font-display text-step-2 text-ink">
                     {dict.product.specs}
                   </h2>
-                  {structured.length || extraSpecs.length || showColorRow ? (
+                  {structured.length || extraSpecs.length || showColorRow || dimensionsText ? (
                     <>
                       <dl className="mt-5 overflow-hidden rounded-2xl border border-ink/10 bg-surface/50">
                         {structured.map((row) => (
@@ -180,6 +187,14 @@ export default async function ProductPage({ params }: PageProps<"/[lang]/product
                             </dd>
                           </div>
                         ))}
+                        {dimensionsText ? (
+                          <div data-spec="dimensions" className="grid grid-cols-[minmax(6.5rem,38%)_1fr] gap-4 border-b border-ink/8 px-4 py-3.5 last:border-b-0 odd:bg-canvas/60">
+                            <dt className="text-ink-soft">{dict.product.specLabels.dimensions}</dt>
+                            <dd className="font-medium text-ink" dir="ltr">
+                              {dimensionsText}
+                            </dd>
+                          </div>
+                        ) : null}
                         {showColorRow ? (
                           <div data-spec="color" className="grid grid-cols-[minmax(6.5rem,38%)_1fr] gap-4 border-b border-ink/8 px-4 py-3.5 last:border-b-0 odd:bg-canvas/60">
                             <dt className="text-ink-soft">{dict.product.specLabels.color}</dt>

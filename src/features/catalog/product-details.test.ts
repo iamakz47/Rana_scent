@@ -5,7 +5,7 @@ import { productFormSchema, slugFromName } from "@/features/admin/products/schem
 import { toCartLine } from "@/features/cart/to-cart-line";
 import en from "@/i18n/dictionaries/en.json";
 import ar from "@/i18n/dictionaries/ar.json";
-import { parseDeviceSpecs, parseInfoSections, specRows } from "./product-details";
+import { boxDimensionsCm, boxDimensionsText, formatMl, parseDeviceSpecs, parseInfoSections, specRows } from "./product-details";
 import { defaultVariant, hasColorChoice, variantImages, type Product } from "./types";
 
 const labels = (dict: typeof en) => ({ ...dict.product.specLabels, units: dict.product.specUnits, upTo: dict.product.specUpTo });
@@ -49,6 +49,34 @@ describe("the six device specifications", () => {
   });
 });
 
+describe("fragrance bottle size", () => {
+  it("shows the amount with the localized unit", () => {
+    expect(formatMl(100, "en")).toBe("100 ml");
+    expect(formatMl(100, "ar")).toBe("100 مل");
+    expect(formatMl(1500, "en")).toBe("1,500 ml");
+  });
+});
+
+describe("box dimensions (length × width × height, cm)", () => {
+  it("shows the formatted text only once all three are given", () => {
+    const specs = parseDeviceSpecs({ length_cm: 20, width_cm: 15, height_cm: 30 });
+    expect(boxDimensionsCm(specs)).toEqual({ length: 20, width: 15, height: 30 });
+    expect(boxDimensionsText(specs, "cm")).toBe("20 × 15 × 30 cm");
+    expect(boxDimensionsText(specs, "سم")).toBe("20 × 15 × 30 سم");
+  });
+
+  it("is hidden when any measurement is missing", () => {
+    expect(boxDimensionsCm(parseDeviceSpecs({ length_cm: 20, width_cm: 15 }))).toBeNull();
+    expect(boxDimensionsText(parseDeviceSpecs({}), "cm")).toBe("");
+    expect(boxDimensionsText(parseDeviceSpecs(null), "cm")).toBe("");
+  });
+
+  it("rejects a non-positive or oversized value, keeping other fields", () => {
+    const specs = parseDeviceSpecs({ length_cm: 20, width_cm: -5, height_cm: 2_000_000 });
+    expect(specs).toEqual({ length_cm: 20 });
+  });
+});
+
 describe("admin product details form", () => {
   const form = (entries: Record<string, string>) => {
     const data = new FormData();
@@ -83,6 +111,23 @@ describe("admin product details form", () => {
     expect(r.device_specs.coverage_m2).toBeUndefined();
   });
 
+  it("saves whichever of the three box dimensions are filled in, rejecting a non-positive value", () => {
+    const ok = readProductDetails(form({ length_cm: "20", height_cm: "30" }), "diffuser");
+    expect(ok.errors).toEqual({});
+    expect(ok.device_specs).toMatchObject({ length_cm: 20, height_cm: 30 });
+    expect(ok.device_specs.width_cm).toBeUndefined();
+
+    const noDimensions = readProductDetails(form({}), "diffuser");
+    expect(noDimensions.errors).toEqual({});
+    expect(noDimensions.device_specs.length_cm).toBeUndefined();
+
+    const negative = readProductDetails(form({ width_cm: "-5" }), "diffuser");
+    expect(negative.errors.dimensions).toBe("dimensions");
+
+    const notANumber = readProductDetails(form({ height_cm: "abc" }), "diffuser");
+    expect(notANumber.errors.dimensions).toBe("dimensions");
+  });
+
   it("validates colour swatches and stock, and makes the English names optional", () => {
     const base = {
       slug: "",
@@ -101,6 +146,24 @@ describe("admin product details form", () => {
     if (ok.success) expect(ok.data.variants[0]).toMatchObject({ sku: "RS-BLACK", label_en: "أسود", price_fils: 25000, color_hex: "#111111", stock: 4 });
     expect(productFormSchema.safeParse({ ...base, variants: JSON.stringify([{ ...variant, color_hex: "red" }]) }).success).toBe(false);
     expect(productFormSchema.safeParse({ ...base, variants: JSON.stringify([{ ...variant, stock: "-1" }]) }).success).toBe(false);
+  });
+
+  it("accepts a fragrance bottle's size in millilitres, and leaves it empty when not given", () => {
+    const base = {
+      slug: "", type: "refill", name_ar: "عطر", name_en: "",
+      short_description_ar: "", short_description_en: "", description_ar: "", description_en: "",
+      notes_top_ar: "", notes_top_en: "", notes_heart_ar: "", notes_heart_en: "", notes_base_ar: "", notes_base_en: "",
+      specs_ar: "", specs_en: "", specs_confirmed: false, spaces: [], is_featured: false, is_new: false, position: "0",
+      category_id: "", seo_title_ar: "", seo_title_en: "", seo_description_ar: "", seo_description_en: "",
+      media: "[]", media_variants: "[]", scents: "[]", compatible: "[]",
+    };
+    const sized = { sku: "rs-100", label_ar: "100 مل", label_en: "100 ml", price: "4", size_ml: "100", stock: "5" };
+    const ok = productFormSchema.safeParse({ ...base, variants: JSON.stringify([sized]) });
+    expect(ok.success).toBe(true);
+    if (ok.success) expect(ok.data.variants[0]).toMatchObject({ size_ml: "100", price_fils: 4000 });
+    const unsized = productFormSchema.safeParse({ ...base, variants: JSON.stringify([{ ...sized, size_ml: "" }]) });
+    expect(unsized.success).toBe(true);
+    if (unsized.success) expect(unsized.data.variants[0].size_ml).toBe("");
   });
 
   it("builds a page address from the English name, or a safe one for Arabic-only names", () => {

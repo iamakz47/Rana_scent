@@ -41,7 +41,11 @@
   "announcement": "Delivering across all of Kuwait",
   "home": {
     "libraryTitle": "The scent experience",
-    "libraryBody": "Five families, each with its own colour. Choose a mood, then a refill.",
+    "libraryBody": "Each fragrance family has its own colour. Choose a mood, then a refill.",
+    "libraryCta": "View fragrance",
+    "libraryPrevious": "Previous fragrance",
+    "libraryNext": "Next fragrance",
+    "libraryGoTo": "Go to {name}",
     "storyTitle": "From refill to atmosphere",
     "storySteps": [
       {
@@ -69,7 +73,10 @@
     "featuredTitle": "Featured",
     "featuredBody": "Pieces our customers return to.",
     "collectionsTitle": "Fragrance collections",
-    "collectionsBody": "Five families, each with its own character. Start with the one that feels like home."
+    "collectionsBody": "Each family has its own character. Start with the one that feels like home.",
+    "offersCardTitle": "Offers & Bundles",
+    "offersCardBody": "Devices and fragrances together, for less.",
+    "offersCardBadge": "Save more"
   },
   "spaces": {
     "majlis": "Majlis",
@@ -83,7 +90,20 @@
     "musk": "Musk",
     "floral": "Floral",
     "fresh": "Fresh",
-    "woody": "Woody"
+    "woody": "Woody",
+    "rose": "Rose",
+    "citrus": "Citrus",
+    "ozonic": "Ozonic",
+    "aquatic": "Aquatic",
+    "amber": "Amber",
+    "oriental": "Oriental",
+    "gourmand": "Gourmand",
+    "musky": "Musky",
+    "spicy": "Spicy",
+    "green": "Green",
+    "fruity": "Fruity",
+    "leather": "Leather",
+    "aromatic": "Aromatic"
   },
   "types": {
     "diffuser": "Diffusers",
@@ -151,11 +171,13 @@
       "screen": "Display",
       "capacity": "Bottle capacity",
       "installation": "Installation",
-      "color": "Colour"
+      "color": "Colour",
+      "dimensions": "Dimensions"
     },
     "specUnits": {
       "m2": "m²",
-      "ml": "ml"
+      "ml": "ml",
+      "cm": "cm"
     },
     "specUpTo": "Up to {value}",
     "specsMore": "More details",
@@ -402,7 +424,20 @@
     "musk": "Soft, clean, intimate",
     "floral": "Bright, romantic, luminous",
     "fresh": "Light, airy, uplifting",
-    "woody": "Dry, grounded, calm"
+    "woody": "Dry, grounded, calm",
+    "rose": "Romantic, powdery, feminine",
+    "citrus": "Zesty, sparkling, energizing",
+    "ozonic": "Airy, crisp, clean",
+    "aquatic": "Cool, marine, breezy",
+    "amber": "Warm, resinous, sensual",
+    "oriental": "Rich, exotic, opulent",
+    "gourmand": "Sweet, inviting, comforting",
+    "musky": "Soft, velvety, intimate",
+    "spicy": "Warm, bold, piquant",
+    "green": "Crisp, leafy, natural",
+    "fruity": "Juicy, playful, vibrant",
+    "leather": "Bold, smoky, distinctive",
+    "aromatic": "Herbal, fresh, timeless"
   },
   "checkout": {
     "title": "Checkout",

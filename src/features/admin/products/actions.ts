@@ -148,6 +148,7 @@ export async function duplicateProduct(_prev: ActionResult, formData: FormData):
         compare_at_fils: v.compare_at_fils,
         is_active: v.is_active,
         color_hex: (v as { color_hex?: string | null }).color_hex ?? "",
+        size_ml: (v as { size_ml?: number | null }).size_ml ?? null,
         position: index,
       })),
       media: media.map((m) => m.media_assets?.id).filter(Boolean),
