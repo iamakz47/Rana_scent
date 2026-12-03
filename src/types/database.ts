@@ -204,6 +204,49 @@ export type Database = {
           },
         ]
       }
+      contact_messages: {
+        Row: {
+          client_hash: string
+          created_at: string
+          email: string
+          handled_at: string | null
+          handled_by: string | null
+          id: string
+          locale: string
+          message: string
+          name: string
+          phone: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_hash?: string
+          created_at?: string
+          email?: string
+          handled_at?: string | null
+          handled_by?: string | null
+          id?: string
+          locale?: string
+          message: string
+          name: string
+          phone?: string
+          status?: string
+        }
+        Update: {
+          client_hash?: string
+          created_at?: string
+          email?: string
+          handled_at?: string | null
+          handled_by?: string | null
+          id?: string
+          locale?: string
+          message?: string
+          name?: string
+          phone?: string
+          status?: string
+        }
+        Relationships: []
+      }
       customer_addresses: {
         Row: {
           apartment: string
@@ -1936,6 +1979,37 @@ export type Database = {
         }
         Relationships: []
       }
+      site_pages: {
+        Row: {
+          draft_content: NonNullable<Json>
+          draft_updated_at: string
+          draft_updated_by: string | null
+          key: string
+          published_at: string | null
+          published_by: string | null
+          published_content: Json | null
+        }
+        ComputedFields: never
+        Insert: {
+          draft_content?: NonNullable<Json>
+          draft_updated_at?: string
+          draft_updated_by?: string | null
+          key: string
+          published_at?: string | null
+          published_by?: string | null
+          published_content?: Json | null
+        }
+        Update: {
+          draft_content?: NonNullable<Json>
+          draft_updated_at?: string
+          draft_updated_by?: string | null
+          key?: string
+          published_at?: string | null
+          published_by?: string | null
+          published_content?: Json | null
+        }
+        Relationships: []
+      }
       site_policies: {
         Row: {
           draft_body_ar: string
@@ -2171,6 +2245,7 @@ export type Database = {
         Returns: Json
       }
       get_policy: { Args: { p_key: string }; Returns: Json }
+      get_site_page: { Args: { p_key: string }; Returns: Json }
       list_customers: {
         Args: { p_search?: string }
         Returns: {
@@ -2258,6 +2333,7 @@ export type Database = {
       }
       place_order: { Args: { p_payload: Json }; Returns: Json }
       publish_policy: { Args: { p_key: string }; Returns: undefined }
+      publish_site_page: { Args: { p_key: string }; Returns: undefined }
       quote_order: {
         Args: {
           p_area?: string
@@ -2328,8 +2404,28 @@ export type Database = {
         Returns: undefined
       }
       save_product: { Args: { payload: Json }; Returns: string }
+      save_site_page_draft: {
+        Args: { p_content: Json; p_key: string }
+        Returns: undefined
+      }
+      set_contact_message_status: {
+        Args: { p_id: string; p_status: string }
+        Returns: undefined
+      }
       set_default_address: { Args: { p_address: string }; Returns: undefined }
+      submit_contact_message: {
+        Args: {
+          p_client_hash?: string
+          p_email: string
+          p_locale: string
+          p_message: string
+          p_name: string
+          p_phone: string
+        }
+        Returns: string
+      }
       unpublish_policy: { Args: { p_key: string }; Returns: undefined }
+      unpublish_site_page: { Args: { p_key: string }; Returns: undefined }
       withdraw_account_deletion: {
         Args: Record<PropertyKey, never>
         Returns: undefined
