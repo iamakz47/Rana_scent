@@ -31,6 +31,17 @@ const nextConfig: NextConfig = {
       : [],
     // Only for the local Supabase stack during development.
     dangerouslyAllowLocalIP: isLocalSupabase && process.env.NODE_ENV !== "production",
+    // Trimmed from the Next.js defaults (which go up to 3840px) to the
+    // widths this site actually requests. Uploaded product photos are never
+    // served larger than 1600px, so wider buckets would only ever upscale —
+    // never a quality gain — while still counting against Vercel's Image
+    // Optimization usage. Fewer buckets means fewer transformations billed
+    // per photo, with no change to what a visitor is served.
+    deviceSizes: [640, 750, 828, 1080, 1200, 1600],
+    imageSizes: [16, 32, 48, 64, 96, 128, 256],
+    // Uploaded photos don't change once saved; cache each transform for a
+    // year so the same size is never re-billed across deploys.
+    minimumCacheTTL: 31536000,
   },
   partialPrefetching: true,
   poweredByHeader: false,

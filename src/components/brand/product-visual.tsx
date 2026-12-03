@@ -1,5 +1,6 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
+import { isLocalMedia } from "@/features/media/url";
 import { cn } from "@/lib/cn";
 
 type Props = {
@@ -33,6 +34,7 @@ export function ProductVisual({ src, alt, sizes, pendingLabel, priority, classNa
           fill
           sizes={sizes}
           priority={priority}
+          unoptimized={isLocalMedia(src)}
           className="object-contain p-[7%] mix-blend-multiply"
         />
       </div>
