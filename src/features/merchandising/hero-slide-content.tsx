@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { ButtonLink } from "@/components/ui/button";
+import { isLocalMedia } from "@/features/media/url";
 import { localePath, type Locale } from "@/i18n/config";
 import { cn } from "@/lib/cn";
 import type { HeroSlide } from "./hero-slides";
@@ -30,6 +31,7 @@ export function HeroSlideContent({ slide, locale, priority }: Props) {
                   fill
                   priority={priority}
                   sizes="100vw"
+                  unoptimized={isLocalMedia(media.mobile.src)}
                   className="object-contain lg:hidden"
                 />
               )}
@@ -40,6 +42,7 @@ export function HeroSlideContent({ slide, locale, priority }: Props) {
                   fill
                   priority={priority}
                   sizes="(min-width: 1024px) 50vw, 100vw"
+                  unoptimized={isLocalMedia(media.desktop.src)}
                   className={cn("object-contain", media.mobile && "hidden lg:block")}
                 />
               )}
@@ -113,6 +116,7 @@ function SlideArtwork({ kind, label }: { kind: NonNullable<HeroSlide["media"]["a
             fill
             priority
             sizes="(min-width: 1024px) 40vw, 80vw"
+            unoptimized
             className="object-contain mix-blend-multiply"
           />
         </div>
@@ -123,6 +127,7 @@ function SlideArtwork({ kind, label }: { kind: NonNullable<HeroSlide["media"]["a
             alt=""
             fill
             sizes="(min-width: 1024px) 26vw, 50vw"
+            unoptimized
             className="object-contain mix-blend-multiply"
           />
         </div>
@@ -140,6 +145,7 @@ function SlideArtwork({ kind, label }: { kind: NonNullable<HeroSlide["media"]["a
             alt=""
             fill
             sizes="(min-width: 1024px) 26rem, 78vw"
+            unoptimized
             className="object-contain object-bottom p-[8%] pt-[18%] mix-blend-multiply"
           />
         </div>

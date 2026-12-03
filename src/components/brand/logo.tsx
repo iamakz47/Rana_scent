@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { isLocalMedia } from "@/features/media/url";
 import { cn } from "@/lib/cn";
 
 // OFFICIAL LOGO SLOT
@@ -25,6 +26,7 @@ export function Logo({ className, label, priority }: Props) {
         width={LOGO_WIDTH}
         height={LOGO_HEIGHT}
         priority={priority}
+        unoptimized={isLocalMedia(LOGO_SRC)}
         className={cn("h-auto w-auto", className)}
       />
     );

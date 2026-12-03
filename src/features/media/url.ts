@@ -9,3 +9,11 @@ export function mediaUrl(asset: MediaRef): string {
   if (!isSupabaseConfigured()) return "";
   return `${getSupabaseEnv().url}/storage/v1/object/public/media/${asset.path}`;
 }
+
+// True for a file shipped in /public (served as-is, already sized and
+// compressed by hand). Vercel's Image Optimization API has nothing to gain
+// by re-transforming these on every deployment, so callers skip it
+// (`unoptimized`) and reserve that budget for real, variable-sized uploads.
+export function isLocalMedia(src: string): boolean {
+  return src.startsWith("/");
+}
