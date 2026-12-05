@@ -171,9 +171,10 @@ export async function retryEmail(_prev: ActionResult, formData: FormData): Promi
   const parsed = z.object({ id: z.uuid(), order: z.uuid() }).safeParse({ id: formData.get("email_id"), order: formData.get("entity_id") });
   if (!parsed.success) return { status: "error", message: t.common.error };
   const supabase = await createClient();
-  const { error } = await supabase.rpc("retry_email", { p_id: parsed.data.id });
+  const { data, error } = await supabase.rpc("retry_email", { p_id: parsed.data.id });
   if (error) return { status: "error", message: dbErrorMessage(error, t) };
+  if (!data) return { status: "error", message: t.notify.retryNotAllowed };
   scheduleEmailDispatch();
   refresh(formData, parsed.data.order);
-  return { status: "ok", message: t.p4.emailRetried };
+  return { status: "ok", message: t.notify.retried };
 }
