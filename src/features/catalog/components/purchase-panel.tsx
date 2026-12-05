@@ -6,8 +6,9 @@ import { Availability } from "@/components/ui/availability";
 import { Button } from "@/components/ui/button";
 import { CheckIcon } from "@/components/ui/icons";
 import { Price } from "@/components/ui/price";
+import { availableStock } from "@/features/cart/availability";
 import { QuantityStepper } from "@/features/cart/quantity-stepper";
-import { addToCart, setCartDrawerOpen } from "@/features/cart/store";
+import { addToCart, setCartDrawerOpen, useCartLines } from "@/features/cart/store";
 import { toCartLine } from "@/features/cart/to-cart-line";
 import { WishlistButton } from "@/features/wishlist/wishlist-button";
 import { useI18n } from "@/i18n/client";
@@ -23,12 +24,19 @@ export function PurchasePanel({ product, fragrances = [] }: { product: Product; 
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
   const colors = hasColorChoice(product);
-  const soldOut = variant.stock <= 0;
+  const cartLines = useCartLines();
+  // Net of what the cart already holds of this exact variant (as its own
+  // line or inside any bundle), so this selector never lets a customer add
+  // more than is actually left once existing cart reservations are counted.
+  const available = availableStock(variant.stock, cartLines, variant.id);
+  const soldOut = available <= 0;
   const freeCount = product.freeFragrances;
   const [choices, setChoices] = useState<string[]>([]);
   const [showErrors, setShowErrors] = useState(false);
   const chosen = freeCount ? choices.slice(0, freeCount).filter((id) => fragrances.some((f) => f.id === id)) : [];
   const choicesComplete = !freeCount || chosen.length === freeCount;
+  const maxQuantity = Math.max(1, Math.min(available, 20));
+  const quantityToAdd = Math.min(quantity, maxQuantity);
 
   return (
     <div className="space-y-7">
@@ -135,7 +143,7 @@ export function PurchasePanel({ product, fragrances = [] }: { product: Product; 
       ) : null}
 
       <div className="flex flex-wrap items-center gap-3">
-        <QuantityStepper value={quantity} onChange={setQuantity} max={Math.max(1, Math.min(variant.stock, 20))} />
+        <QuantityStepper value={quantityToAdd} onChange={setQuantity} max={maxQuantity} />
         <Button
           size="lg"
           className="min-w-52 flex-1"
@@ -149,7 +157,7 @@ export function PurchasePanel({ product, fragrances = [] }: { product: Product; 
               const fragrance = fragrances.find((f) => f.id === id)!;
               return { id: fragrance.id, name: fragrance.name };
             });
-            addToCart({ ...toCartLine(product, variant), ...(freeCount ? { fragrances: selected } : {}) }, quantity);
+            addToCart({ ...toCartLine(product, variant), ...(freeCount ? { fragrances: selected } : {}) }, quantityToAdd);
             setAdded(true);
             setCartDrawerOpen(true);
             window.setTimeout(() => setAdded(false), 1800);

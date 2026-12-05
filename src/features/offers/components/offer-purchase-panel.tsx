@@ -5,8 +5,9 @@ import { AnimatePresence, m } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { CheckIcon } from "@/components/ui/icons";
 import { Price } from "@/components/ui/price";
+import { bundleAvailableQuantity } from "@/features/cart/availability";
 import { QuantityStepper } from "@/features/cart/quantity-stepper";
-import { addToCart, setCartDrawerOpen, type BundleComponentLine } from "@/features/cart/store";
+import { addToCart, setCartDrawerOpen, useCartLines, type BundleComponentLine } from "@/features/cart/store";
 import type { FreeFragrance } from "@/features/catalog/queries";
 import { useI18n } from "@/i18n/client";
 import { format } from "@/i18n/format";
@@ -27,6 +28,7 @@ export function OfferPurchasePanel({ offer, fragrances }: { offer: Offer; fragra
   );
   const [fragranceChoice, setFragranceChoice] = useState<Record<string, string[]>>({});
   const [showErrors, setShowErrors] = useState(false);
+  const cartLines = useCartLines();
 
   const resolved = useMemo(
     () =>
@@ -39,7 +41,26 @@ export function OfferPurchasePanel({ offer, fragrances }: { offer: Offer; fragra
     [offer.items, colorChoice, fragranceChoice, fragrances],
   );
 
-  const soldOut = resolved.some(({ choice }) => choice.stock <= 0);
+  // The real cap on how many more of this bundle can be added: the most
+  // constrained required component's stock, net of what the cart (plain
+  // lines and any other bundle) already reserves of it, divided by how many
+  // of it one bundle needs. Recomputes whenever a component choice or the
+  // cart itself changes.
+  const availableQuantity = useMemo(
+    () =>
+      bundleAvailableQuantity(
+        resolved.map(({ item, choice }) => ({
+          variantId: choice.variantId,
+          stock: choice.stock,
+          perBundleQuantity: item.quantity,
+        })),
+        cartLines,
+      ),
+    [resolved, cartLines],
+  );
+  const maxQuantity = Math.max(1, Math.min(availableQuantity, 20));
+  const quantityToAdd = Math.min(quantity, maxQuantity);
+  const soldOut = availableQuantity <= 0;
   // Mirrors PurchasePanel: a required fragrance picker with nothing to pick
   // from blocks the button outright, rather than only on submit.
   const fragrancesUnavailable = offer.items.some((item) => item.freeFragrances && fragrances.length === 0);
@@ -88,7 +109,7 @@ export function OfferPurchasePanel({ offer, fragrances }: { offer: Offer; fragra
         ) : null}
 
         <div className="flex flex-wrap items-center gap-3">
-          <QuantityStepper value={quantity} onChange={setQuantity} max={20} />
+          <QuantityStepper value={quantityToAdd} onChange={setQuantity} max={maxQuantity} />
           <Button
             size="lg"
             className="min-w-52 flex-1"
@@ -120,7 +141,7 @@ export function OfferPurchasePanel({ offer, fragrances }: { offer: Offer; fragra
                   ...(offer.image?.src ? { image: offer.image.src } : {}),
                   bundle: { offerId: offer.id, components },
                 },
-                quantity,
+                quantityToAdd,
               );
               setAdded(true);
               setCartDrawerOpen(true);
