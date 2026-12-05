@@ -43,7 +43,7 @@ describe("email templates", () => {
   });
 
   it("escapes customer-supplied text", () => {
-    const email = renderEmail("staff_new_cod_order", { locale: "en", order });
+    const email = renderEmail("staff_payment_attention", { locale: "en", order });
     expect(email.html).not.toContain("<script>");
     expect(email.html).toContain("&lt;script&gt;");
   });
@@ -60,7 +60,7 @@ describe("email templates", () => {
   });
 
   it("shows customer contact details only to staff", () => {
-    expect(renderEmail("staff_new_paid_order", { locale: "en", order }).html).toContain("+96555123456");
+    expect(renderEmail("staff_payment_attention", { locale: "en", order }).html).toContain("+96555123456");
     expect(renderEmail("payment_succeeded", { locale: "en", order, orderUrl }).html).not.toContain("+96555123456");
   });
 });

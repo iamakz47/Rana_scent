@@ -16,8 +16,9 @@ export async function sendAccountEmail(
 ): Promise<boolean> {
   const email = renderEmail(kind, { locale, actionUrl });
   const transport = transportFor(to);
+  // One key per request: these links are single-use, so a fresh request is a new email.
   const result = transport
-    ? await transport.send({ to, ...email, idempotencyKey: crypto.randomUUID() })
+    ? await transport.send({ to, ...email, idempotencyKey: `account/${crypto.randomUUID()}`, tags: { kind: kind } })
     : ({ ok: true, provider: "suppressed", messageId: "" } as const);
   try {
     await createServiceClient().rpc("log_account_email", {
@@ -27,7 +28,7 @@ export async function sendAccountEmail(
       p_ok: result.ok,
       p_provider: result.provider,
       p_provider_message_id: result.ok ? result.messageId : "",
-      p_error: result.ok ? "" : result.error,
+      p_error: result.ok ? "" : result.failure.message,
     });
   } catch {
     // Logging must never block the account flow.

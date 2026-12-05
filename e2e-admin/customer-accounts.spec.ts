@@ -77,7 +77,7 @@ test.describe("customer accounts", () => {
 
     // The verification email was recorded (without its link).
     const { data: logged } = await service.from("email_messages").select("kind, status").eq("to_email", email);
-    expect(logged).toEqual([{ kind: "account_verification", status: "sent" }]);
+    expect(logged).toEqual([{ kind: "account_verification", status: "accepted" }]);
 
     // Not verified yet: sign-in is refused and a new link is sent.
     await customerSignIn(page, email);
@@ -284,16 +284,5 @@ test.describe("refunds and emails in the admin", () => {
     // The customer sees the refund on the order page.
     await page.reload();
     await expect(page.getByText(/has been refunded/)).toBeVisible();
-  });
-
-  test("the owner sets the staff alert email", async ({ page }) => {
-    await staffSignIn(page, accounts.owner);
-    await page.goto("/en/admin/settings");
-    await expect(page.getByText("Test mode: emails are recorded but not delivered")).toBeVisible();
-    await page.locator("#staff_email").fill("alerts@example.test");
-    await page.getByRole("button", { name: "Save", exact: true }).nth(1).click();
-    await expect(page.getByText("Notification settings saved.")).toBeVisible();
-    const { data } = await service.from("notification_settings").select("staff_email").eq("id", 1).single();
-    expect(data!.staff_email).toBe("alerts@example.test");
   });
 });

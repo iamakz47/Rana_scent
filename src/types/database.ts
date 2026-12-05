@@ -393,16 +393,80 @@ export type Database = {
         }
         Relationships: []
       }
+      email_events: {
+        Row: {
+          details: NonNullable<Json>
+          event_type: string
+          id: number
+          message_id: string | null
+          occurred_at: string | null
+          outcome: string
+          provider: string
+          provider_event_id: string
+          provider_message_id: string
+          received_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          details?: NonNullable<Json>
+          event_type: string
+          id?: never
+          message_id?: string | null
+          occurred_at?: string | null
+          outcome?: string
+          provider?: string
+          provider_event_id: string
+          provider_message_id?: string
+          received_at?: string
+        }
+        Update: {
+          details?: NonNullable<Json>
+          event_type?: string
+          id?: never
+          message_id?: string | null
+          occurred_at?: string | null
+          outcome?: string
+          provider?: string
+          provider_event_id?: string
+          provider_message_id?: string
+          received_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "email_events_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "email_messages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       email_messages: {
         Row: {
+          accepted_at: string | null
+          ambiguous: boolean
           attempts: number
           audience: string
           created_at: string
           dedupe_key: string
+          delivered_at: string | null
+          error_category: string
+          error_code: string
+          first_attempt_at: string | null
+          generation_started_at: string | null
+          give_up_at: string
+          html_body: string | null
           id: string
+          idempotency_generation: number
           kind: string
+          last_attempt_at: string | null
           last_error: string
+          last_event_at: string | null
+          last_event_type: string
+          lease_expires_at: string | null
+          lease_token: string | null
           locale: string
+          manual_retries: number
           max_attempts: number
           next_attempt_at: string
           order_id: string | null
@@ -413,19 +477,36 @@ export type Database = {
           sent_at: string | null
           status: string
           subject: string
+          text_body: string | null
           to_email: string
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          accepted_at?: string | null
+          ambiguous?: boolean
           attempts?: number
           audience: string
           created_at?: string
           dedupe_key: string
+          delivered_at?: string | null
+          error_category?: string
+          error_code?: string
+          first_attempt_at?: string | null
+          generation_started_at?: string | null
+          give_up_at?: string
+          html_body?: string | null
           id?: string
+          idempotency_generation?: number
           kind: string
+          last_attempt_at?: string | null
           last_error?: string
+          last_event_at?: string | null
+          last_event_type?: string
+          lease_expires_at?: string | null
+          lease_token?: string | null
           locale?: string
+          manual_retries?: number
           max_attempts?: number
           next_attempt_at?: string
           order_id?: string | null
@@ -436,18 +517,35 @@ export type Database = {
           sent_at?: string | null
           status?: string
           subject?: string
+          text_body?: string | null
           to_email?: string
           updated_at?: string
         }
         Update: {
+          accepted_at?: string | null
+          ambiguous?: boolean
           attempts?: number
           audience?: string
           created_at?: string
           dedupe_key?: string
+          delivered_at?: string | null
+          error_category?: string
+          error_code?: string
+          first_attempt_at?: string | null
+          generation_started_at?: string | null
+          give_up_at?: string
+          html_body?: string | null
           id?: string
+          idempotency_generation?: number
           kind?: string
+          last_attempt_at?: string | null
           last_error?: string
+          last_event_at?: string | null
+          last_event_type?: string
+          lease_expires_at?: string | null
+          lease_token?: string | null
           locale?: string
+          manual_retries?: number
           max_attempts?: number
           next_attempt_at?: string
           order_id?: string | null
@@ -458,6 +556,7 @@ export type Database = {
           sent_at?: string | null
           status?: string
           subject?: string
+          text_body?: string | null
           to_email?: string
           updated_at?: string
         }
@@ -477,6 +576,64 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      email_service_health: {
+        Row: {
+          config_error_since: string | null
+          id: number
+          last_accepted_at: string | null
+          last_delivered_at: string | null
+          last_error_at: string | null
+          last_error_category: string
+          last_error_code: string
+          last_error_message: string
+          last_webhook_at: string | null
+          provider_mode: string
+          quota_daily_used: number | null
+          quota_monthly_used: number | null
+          quota_seen_at: string | null
+          scheduler_tick_at: string | null
+          updated_at: string
+          worker_run_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          config_error_since?: string | null
+          id?: number
+          last_accepted_at?: string | null
+          last_delivered_at?: string | null
+          last_error_at?: string | null
+          last_error_category?: string
+          last_error_code?: string
+          last_error_message?: string
+          last_webhook_at?: string | null
+          provider_mode?: string
+          quota_daily_used?: number | null
+          quota_monthly_used?: number | null
+          quota_seen_at?: string | null
+          scheduler_tick_at?: string | null
+          updated_at?: string
+          worker_run_at?: string | null
+        }
+        Update: {
+          config_error_since?: string | null
+          id?: number
+          last_accepted_at?: string | null
+          last_delivered_at?: string | null
+          last_error_at?: string | null
+          last_error_category?: string
+          last_error_code?: string
+          last_error_message?: string
+          last_webhook_at?: string | null
+          provider_mode?: string
+          quota_daily_used?: number | null
+          quota_monthly_used?: number | null
+          quota_seen_at?: string | null
+          scheduler_tick_at?: string | null
+          updated_at?: string
+          worker_run_at?: string | null
+        }
+        Relationships: []
       }
       expenses: {
         Row: {
@@ -791,8 +948,10 @@ export type Database = {
       notification_settings: {
         Row: {
           customer_emails_enabled: boolean
+          extra_recipients: string[]
           id: number
           low_stock_alerts: boolean
+          order_notifications_enabled: boolean
           staff_email: string
           staff_locale: string
           updated_at: string
@@ -801,8 +960,10 @@ export type Database = {
         ComputedFields: never
         Insert: {
           customer_emails_enabled?: boolean
+          extra_recipients?: string[]
           id?: number
           low_stock_alerts?: boolean
+          order_notifications_enabled?: boolean
           staff_email?: string
           staff_locale?: string
           updated_at?: string
@@ -810,8 +971,10 @@ export type Database = {
         }
         Update: {
           customer_emails_enabled?: boolean
+          extra_recipients?: string[]
           id?: number
           low_stock_alerts?: boolean
+          order_notifications_enabled?: boolean
           staff_email?: string
           staff_locale?: string
           updated_at?: string
@@ -2187,16 +2350,32 @@ export type Database = {
         Returns: undefined
       }
       claim_email_batch: {
-        Args: { p_limit?: number }
+        Args: { p_lease_seconds?: number; p_limit?: number }
         Returns: {
+          accepted_at: string | null
+          ambiguous: boolean
           attempts: number
           audience: string
           created_at: string
           dedupe_key: string
+          delivered_at: string | null
+          error_category: string
+          error_code: string
+          first_attempt_at: string | null
+          generation_started_at: string | null
+          give_up_at: string
+          html_body: string | null
           id: string
+          idempotency_generation: number
           kind: string
+          last_attempt_at: string | null
           last_error: string
+          last_event_at: string | null
+          last_event_type: string
+          lease_expires_at: string | null
+          lease_token: string | null
           locale: string
+          manual_retries: number
           max_attempts: number
           next_attempt_at: string
           order_id: string | null
@@ -2207,6 +2386,7 @@ export type Database = {
           sent_at: string | null
           status: string
           subject: string
+          text_body: string | null
           to_email: string
           updated_at: string
         }[]
@@ -2225,6 +2405,7 @@ export type Database = {
         Args: { p_bucket: string; p_limit: number; p_window_seconds: number }
         Returns: boolean
       }
+      email_worker_token_ok: { Args: { p_token: string }; Returns: boolean }
       expire_unpaid_orders: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -2239,6 +2420,21 @@ export type Database = {
           p_subject: string
         }
         Returns: undefined
+      }
+      finish_email_attempt: {
+        Args: {
+          p_ambiguous?: boolean
+          p_error?: string
+          p_error_category?: string
+          p_error_code?: string
+          p_id: string
+          p_lease: string
+          p_outcome: string
+          p_provider?: string
+          p_provider_message_id?: string
+          p_retry_at?: string
+        }
+        Returns: string
       }
       get_order_for_customer: {
         Args: { order_number: number; token: string }
@@ -2343,6 +2539,17 @@ export type Database = {
         }
         Returns: Json
       }
+      record_email_event: {
+        Args: {
+          p_details?: Json
+          p_event_id: string
+          p_occurred_at?: string
+          p_outbox_id?: string
+          p_provider_message_id: string
+          p_type: string
+        }
+        Returns: string
+      }
       record_payment_result: {
         Args: {
           p_amount_fils: number
@@ -2374,6 +2581,18 @@ export type Database = {
         Args: { ids: string[]; target_table: string }
         Returns: undefined
       }
+      report_email_worker_run: {
+        Args: {
+          p_accepted: number
+          p_error_category?: string
+          p_error_code?: string
+          p_error_message?: string
+          p_mode: string
+          p_quota_daily?: number
+          p_quota_monthly?: number
+        }
+        Returns: undefined
+      }
       request_account_deletion: { Args: { p_reason?: string }; Returns: string }
       request_refund: {
         Args: { p_amount: number; p_order: string; p_reason: string }
@@ -2391,7 +2610,8 @@ export type Database = {
         }
         Returns: undefined
       }
-      retry_email: { Args: { p_id: string }; Returns: undefined }
+      retry_email: { Args: { p_id: string }; Returns: boolean }
+      retry_failed_emails: { Args: Record<PropertyKey, never>; Returns: number }
       save_offer: { Args: { payload: Json }; Returns: string }
       save_policy_draft: {
         Args: {
@@ -2408,11 +2628,26 @@ export type Database = {
         Args: { p_content: Json; p_key: string }
         Returns: undefined
       }
+      send_test_email: { Args: Record<PropertyKey, never>; Returns: number }
       set_contact_message_status: {
         Args: { p_id: string; p_status: string }
         Returns: undefined
       }
       set_default_address: { Args: { p_address: string }; Returns: undefined }
+      store_email_render: {
+        Args: {
+          p_html: string
+          p_id: string
+          p_lease: string
+          p_subject: string
+          p_text: string
+        }
+        Returns: {
+          html_body: string
+          subject: string
+          text_body: string
+        }[]
+      }
       submit_contact_message: {
         Args: {
           p_client_hash?: string
@@ -2475,12 +2710,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends (DefaultSchemaTableNameOrOptions extends {
+  TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never) = never,
+    : never = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -2504,11 +2739,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends (DefaultSchemaTableNameOrOptions extends {
+  TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never) = never,
+    : never = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -2529,11 +2764,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends (DefaultSchemaTableNameOrOptions extends {
+  TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never) = never,
+    : never = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -2554,11 +2789,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never) = never,
+    : never = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -2571,11 +2806,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never) = never,
+    : never = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
