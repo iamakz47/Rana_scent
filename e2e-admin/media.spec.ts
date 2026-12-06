@@ -37,24 +37,16 @@ test("uploading a photo generates derivatives, and deleting it removes the deriv
   await page.waitForLoadState("networkidle");
 
   // The uploaded file's name (sans extension) becomes its English alt text,
-  // which uniquely identifies this card. Other specs upload photos of their
-  // own against this same shared stack, reordering the list concurrently, so
-  // the card is found by filtering on its current alt_en value in one query
-  // rather than resolving an index that could go stale between polls.
-  const card = page.locator("li").filter({ has: page.locator(`input[name="alt_en"][value*="${tag}"]`) });
-  await expect(card).toHaveCount(1, { timeout: 20_000 });
-
+  // which uniquely identifies this card regardless of list order.
   let path = "";
   await expect
     .poll(
-      async () => {
-        const src = await card.locator("img").first().getAttribute("data-src");
-        path = src?.match(/library\/[0-9a-f-]{36}\.\w+/)?.[0] ?? "";
-        return path;
-      },
+      async () => (path = (await db.from("media_assets").select("path").ilike("alt_en", `%${tag}%`).maybeSingle()).data?.path ?? ""),
       { timeout: 20_000 },
     )
     .not.toBe("");
+  const card = page.locator("li").filter({ has: page.locator(`input[name="alt_en"][value*="${tag}"]`) });
+  await expect(card).toHaveCount(1);
 
   const { data: asset } = await db.from("media_assets").select("id, variant_widths, has_alpha").eq("path", path).single();
   expect(asset!.variant_widths).toEqual(expect.arrayContaining([320]));
@@ -64,7 +56,7 @@ test("uploading a photo generates derivatives, and deleting it removes the deriv
     path.replace(/\.\w+$/, `-${w}.webp`),
     path.replace(/\.\w+$/, `-${w}.${asset!.has_alpha ? "png" : "jpg"}`),
   ]);
-  const { data: before } = await db.storage.from("media").list("library");
+  const { data: before } = await db.storage.from("media").list("library", { limit: 1000 });
   const beforeNames = new Set((before ?? []).map((f) => `library/${f.name}`));
   for (const p of derivativePaths) {
     expect(beforeNames.has(p)).toBe(true);
@@ -72,9 +64,11 @@ test("uploading a photo generates derivatives, and deleting it removes the deriv
 
   page.once("dialog", (d) => d.accept());
   await card.getByRole("button", { name: "Delete" }).click();
-  await expect(card.getByText("Image deleted.")).toBeVisible({ timeout: 20_000 });
+  await expect
+    .poll(async () => (await db.from("media_assets").select("id").eq("path", path).maybeSingle()).data, { timeout: 20_000 })
+    .toBeNull();
 
-  const { data: after } = await db.storage.from("media").list("library");
+  const { data: after } = await db.storage.from("media").list("library", { limit: 1000 });
   const afterNames = new Set((after ?? []).map((f) => `library/${f.name}`));
   for (const p of derivativePaths) {
     expect(afterNames.has(p)).toBe(false);
