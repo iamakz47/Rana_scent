@@ -373,9 +373,13 @@ test.describe("policies", () => {
 
   test("the policies hub and built-in pages work without published policies", async ({ page }) => {
     await page.goto("/en/policies");
-    for (const name of ["Returns and exchanges", "Refunds", "Warranty", "Delivery", "Terms and conditions", "Privacy policy"]) {
+    // Nothing published: only the policies with a built-in page are offered.
+    for (const name of ["Return and exchange policy", "Delivery and shipping policy", "Privacy policy and terms"]) {
       await expect(page.locator("main").getByRole("link", { name })).toBeVisible();
     }
+    await expect(page.locator("main").getByRole("link", { name: "Refunds" })).toHaveCount(0);
+    await page.goto("/en/terms");
+    await expect(page).toHaveURL(/\/en\/privacy$/);
     expect((await page.goto("/ar/privacy"))?.status()).toBe(200);
     expect((await page.goto("/en/shipping-returns"))?.status()).toBe(200);
   });

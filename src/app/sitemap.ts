@@ -3,7 +3,7 @@ import { listCategories, listProducts } from "@/features/catalog/queries";
 import { locales } from "@/i18n/config";
 import { getSiteUrl } from "@/lib/env";
 
-const staticPaths = ["", "/shop", "/about", "/contact", "/faq", "/shipping-returns", "/privacy", "/terms"];
+const staticPaths = ["", "/shop", "/about", "/contact", "/faq", "/shipping-returns", "/policies/returns", "/privacy"];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = getSiteUrl();

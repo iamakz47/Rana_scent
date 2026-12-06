@@ -1,13 +1,14 @@
+import { notFound, redirect } from "next/navigation";
 import { InfoPage } from "@/components/layout/info-page";
 import { RichText } from "@/components/ui/rich-text";
-import type { Locale } from "@/i18n/config";
+import { localePath, type Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n/dictionaries";
 import { format } from "@/i18n/format";
 import { getPublishedPolicy } from "./data";
 import type { PolicyKey } from "./keys";
 
 // The owner-published policy when there is one; otherwise the site's built-in
-// page (or a short "being finalised" note). Drafts are never shown here.
+// page. Drafts are never shown here.
 export async function PolicyView({ policyKey, locale, dict }: { policyKey: PolicyKey; locale: Locale; dict: Dictionary }) {
   const policy = await getPublishedPolicy(policyKey);
   if (policy) {
@@ -23,18 +24,16 @@ export async function PolicyView({ policyKey, locale, dict }: { policyKey: Polic
       </InfoPage>
     );
   }
+  // The official "سياسة الخصوصية والأحكام" combines privacy and terms, so the
+  // terms page points there until a separate terms policy is published.
+  if (policyKey === "terms") redirect(localePath(locale, "/privacy"));
   const fallback =
     policyKey === "privacy"
       ? dict.pages.privacy
-      : policyKey === "terms"
-        ? dict.pages.terms
-        : policyKey === "delivery" || policyKey === "returns"
-          ? dict.pages.shipping
-          : null;
-  if (fallback) return <InfoPage title={fallback.title} sections={fallback.sections} draftNotice={dict.pages.draftNotice} />;
-  return (
-    <InfoPage title={dict.policies.names[policyKey]}>
-      <p className="max-w-2xl text-step-1 text-ink-soft">{dict.policies.pending}</p>
-    </InfoPage>
-  );
+      : policyKey === "delivery" || policyKey === "returns"
+        ? dict.pages.shipping
+        : null;
+  // Policies the owner hasn't published (refunds, warranty) aren't offered.
+  if (!fallback) notFound();
+  return <InfoPage title={fallback.title} sections={fallback.sections} draftNotice={dict.pages.draftNotice} />;
 }
