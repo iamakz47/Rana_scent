@@ -22,10 +22,14 @@ import {
 // Every derivative path this processed image's variants would occupy
 // alongside `originalPath` ("<id>-<width>.webp" and "<id>-<width>.<ext>").
 function variantPaths(originalPath: string, processed: ProcessedImage): string[] {
-  return processed.variants.flatMap((v) => [
-    variantPath(originalPath, v.width, "webp"),
-    variantPath(originalPath, v.width, processed.fallbackExt),
-  ]);
+  return derivativePaths(originalPath, processed.variants.map((v) => v.width), processed.fallbackExt === "png");
+}
+
+// Same, from a stored row's `variant_widths`/`has_alpha` rather than a
+// freshly processed image.
+function derivativePaths(originalPath: string, widths: number[], hasAlpha: boolean): string[] {
+  const fallbackExt = hasAlpha ? "png" : "jpg";
+  return widths.flatMap((w) => [variantPath(originalPath, w, "webp"), variantPath(originalPath, w, fallbackExt)]);
 }
 
 // A newly registered photo, returned so editors can use it immediately.
@@ -180,7 +184,7 @@ export async function deleteMedia(_prev: ActionResult, formData: FormData): Prom
   const supabase = await createClient();
   const { data: usage } = await supabase.rpc("media_usage", { target: id.data });
   if ((usage ?? []).length > 0) return { status: "error", message: t.media.inUseCannotDelete };
-  const { data: asset } = await supabase.from("media_assets").select("bucket, path").eq("id", id.data).maybeSingle();
+  const { data: asset } = await supabase.from("media_assets").select("bucket, path, variant_widths, has_alpha").eq("id", id.data).maybeSingle();
   if (!asset) return { status: "error", message: t.common.error };
   if (asset.bucket !== "media") return { status: "error", message: t.media.siteAssetHint };
   // Row first: foreign keys refuse the delete if anything still uses it.
@@ -188,6 +192,7 @@ export async function deleteMedia(_prev: ActionResult, formData: FormData): Prom
   if (error) {
     return { status: "error", message: error.code === "23503" ? t.media.inUseCannotDelete : dbErrorMessage(error, t) };
   }
-  await supabase.storage.from("media").remove([asset.path]);
+  const derivatives = derivativePaths(asset.path, asset.variant_widths ?? [], asset.has_alpha);
+  await supabase.storage.from("media").remove([asset.path, ...derivatives]);
   return { status: "ok", message: t.media.deletedOk };
 }
