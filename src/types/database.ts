@@ -749,12 +749,14 @@ export type Database = {
           bucket: string
           created_at: string
           created_by: string | null
+          has_alpha: boolean
           height: number | null
           id: string
           mime_type: string
           path: string
           size_bytes: number | null
           updated_at: string
+          variant_widths: number[] | null
           width: number | null
         }
         ComputedFields: never
@@ -764,12 +766,14 @@ export type Database = {
           bucket: string
           created_at?: string
           created_by?: string | null
+          has_alpha?: boolean
           height?: number | null
           id?: string
           mime_type: string
           path: string
           size_bytes?: number | null
           updated_at?: string
+          variant_widths?: number[] | null
           width?: number | null
         }
         Update: {
@@ -778,12 +782,14 @@ export type Database = {
           bucket?: string
           created_at?: string
           created_by?: string | null
+          has_alpha?: boolean
           height?: number | null
           id?: string
           mime_type?: string
           path?: string
           size_bytes?: number | null
           updated_at?: string
+          variant_widths?: number[] | null
           width?: number | null
         }
         Relationships: []

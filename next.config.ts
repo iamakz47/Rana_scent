@@ -11,37 +11,19 @@ const securityHeaders = [
   },
 ];
 
-// Uploaded media is served from the Supabase Storage public bucket "media".
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL) : null;
-const isLocalSupabase = supabaseUrl ? ["127.0.0.1", "localhost"].includes(supabaseUrl.hostname) : false;
-
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  // Product and hero photos are pre-resized into WebP + fallback
+  // derivatives at upload time (features/admin/media/process.ts) and served
+  // straight from Supabase Storage's CDN via ResponsiveImage. Vercel's
+  // Image Optimization API would otherwise count every unique
+  // size/format/quality combination against a finite monthly quota — it
+  // already broke every product photo on the site once, site-wide, when
+  // that quota ran out. Disabling it here is a deliberate, permanent
+  // guarantee (not just an unoptimized prop on each <Image>) that no future
+  // usage can accidentally reintroduce that single point of failure.
   images: {
-    remotePatterns: supabaseUrl
-      ? [
-          {
-            protocol: supabaseUrl.protocol.replace(":", "") as "http" | "https",
-            hostname: supabaseUrl.hostname,
-            port: supabaseUrl.port,
-            pathname: "/storage/v1/object/public/media/**",
-            search: "",
-          },
-        ]
-      : [],
-    // Only for the local Supabase stack during development.
-    dangerouslyAllowLocalIP: isLocalSupabase && process.env.NODE_ENV !== "production",
-    // Trimmed from the Next.js defaults (which go up to 3840px) to the
-    // widths this site actually requests. Uploaded product photos are never
-    // served larger than 1600px, so wider buckets would only ever upscale —
-    // never a quality gain — while still counting against Vercel's Image
-    // Optimization usage. Fewer buckets means fewer transformations billed
-    // per photo, with no change to what a visitor is served.
-    deviceSizes: [640, 750, 828, 1080, 1200, 1600],
-    imageSizes: [16, 32, 48, 64, 96, 128, 256],
-    // Uploaded photos don't change once saved; cache each transform for a
-    // year so the same size is never re-billed across deploys.
-    minimumCacheTTL: 31536000,
+    unoptimized: true,
   },
   partialPrefetching: true,
   poweredByHeader: false,

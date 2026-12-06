@@ -1,5 +1,6 @@
 import type { Localized } from "@/i18n/config";
 import type { Fils } from "@/lib/money";
+import type { ImageVariant } from "@/features/media/url";
 import type { DeviceSpecs, InfoSections } from "./product-details";
 
 export const productTypes = ["diffuser", "refill", "bundle", "accessory"] as const;
@@ -20,11 +21,15 @@ export type ScentFamily = (typeof scentFamilies)[number];
 export const spaces = ["majlis", "living", "bedroom", "office", "car"] as const;
 export type Space = (typeof spaces)[number];
 
-// A real product photo (served via next/image). Products without photos
-// show a neutral "photo coming soon" panel: no drawn stand-ins.
+// A real product photo. Products without photos show a neutral "photo
+// coming soon" panel: no drawn stand-ins. `src` is always the single
+// original file; `variants`, when present, are pre-generated WebP +
+// fallback derivatives at a few breakpoints, served directly from Supabase
+// Storage (never through Vercel's image optimizer).
 export type ProductImage = {
   src: string;
   alt: Localized;
+  variants?: ImageVariant[];
 };
 
 export type ProductVariant = {

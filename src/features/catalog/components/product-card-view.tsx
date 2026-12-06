@@ -71,6 +71,7 @@ export function ProductCardView({
         <ViewTransition name={morph ? `product-${product.slug}` : undefined} share="product-morph" default="none">
           <ProductVisual
             src={image?.src}
+            variants={image?.variants}
             alt={image?.alt[locale] ?? product.name[locale]}
             pendingLabel={dict.common.photoComingSoon}
             priority={priority}

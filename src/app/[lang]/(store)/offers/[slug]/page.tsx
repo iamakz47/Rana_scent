@@ -71,6 +71,7 @@ export default async function OfferPage({ params }: PageProps<"/[lang]/offers/[s
             <div className="overflow-hidden rounded-[2rem] border border-ink/10 bg-beige">
               <ProductVisual
                 src={offer.image?.src}
+                variants={offer.image?.variants}
                 alt={offer.image?.alt[locale] ?? offer.name[locale]}
                 pendingLabel={dict.common.photoComingSoon}
                 sizes="(min-width: 1024px) 55vw, 100vw"

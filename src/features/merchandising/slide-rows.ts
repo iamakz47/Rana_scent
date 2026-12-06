@@ -1,8 +1,11 @@
-import { mediaUrl } from "@/features/media/url";
+import { mediaUrl, mediaVariants } from "@/features/media/url";
 import type { Database } from "@/types/database";
 import type { HeroSlide } from "./hero-slides";
 
-type MediaRow = Pick<Database["public"]["Tables"]["media_assets"]["Row"], "bucket" | "path" | "width" | "height">;
+type MediaRow = Pick<
+  Database["public"]["Tables"]["media_assets"]["Row"],
+  "bucket" | "path" | "width" | "height" | "variant_widths" | "has_alpha"
+>;
 export type SlideRow = Database["public"]["Tables"]["homepage_slides"]["Row"] & {
   desktop: MediaRow | null;
   mobile: MediaRow | null;
@@ -10,10 +13,17 @@ export type SlideRow = Database["public"]["Tables"]["homepage_slides"]["Row"] & 
 
 // Columns and embedded images for a slide, for both storefront and admin.
 export const slideSelect =
-  "*, desktop:media_assets!homepage_slides_desktop_media_id_fkey(bucket, path, width, height), mobile:media_assets!homepage_slides_mobile_media_id_fkey(bucket, path, width, height)";
+  "*, desktop:media_assets!homepage_slides_desktop_media_id_fkey(bucket, path, width, height, variant_widths, has_alpha), mobile:media_assets!homepage_slides_mobile_media_id_fkey(bucket, path, width, height, variant_widths, has_alpha)";
 
 const banner = (media: MediaRow | null) =>
-  media && media.width && media.height ? { src: mediaUrl(media), width: media.width, height: media.height } : undefined;
+  media && media.width && media.height
+    ? {
+        src: mediaUrl(media),
+        width: media.width,
+        height: media.height,
+        variants: mediaVariants(media, media.variant_widths, media.has_alpha),
+      }
+    : undefined;
 
 export function rowToHeroSlide(row: SlideRow): HeroSlide {
   const secondary =

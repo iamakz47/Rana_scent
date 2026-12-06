@@ -353,6 +353,7 @@ export const adminAr: AdminDictionary = {
     inUseCannotDelete: "هذه الصورة مستخدمة. أزلها من المنتجات أو الفئات أو الشرائح أولًا.",
     tooLarge: "يجب ألا يتجاوز حجم الصورة 8 ميغابايت.",
     badType: "تُقبل صور JPEG أو PNG أو WebP أو AVIF فقط.",
+    processingFailed: "تعذّر تحضير الصورة للموقع. جرّب صورة أخرى.",
     choose: "اختيار",
     chosen: "مختارة",
     folder: "الاستخدام",

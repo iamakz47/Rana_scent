@@ -55,6 +55,7 @@ export function OfferItemSelector({
           >
             <ProductVisual
               src={photo?.src}
+              variants={photo?.variants}
               alt={photo?.alt[locale] ?? item.name[locale]}
               pendingLabel={dict.common.photoComingSoon}
               sizes="112px"
