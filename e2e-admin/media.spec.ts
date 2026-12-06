@@ -1,4 +1,7 @@
 import { execFileSync } from "node:child_process";
+import { cpSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { accounts, PASSWORD } from "./accounts";
@@ -6,9 +9,12 @@ import { accounts, PASSWORD } from "./accounts";
 // The media library's upload → process → delete cycle: a fresh photo gets
 // WebP + fallback derivatives at upload time, and deleting it removes those
 // derivatives too, not just the original (they'd otherwise orphan in
-// Storage forever). LOCAL stack.
+// Storage forever). LOCAL stack, alongside other specs uploading photos of
+// their own, so the card is found by a tag unique to this run, not by
+// position in the (concurrently changing) list.
 
 let db: SupabaseClient;
+const tag = Math.random().toString(36).slice(2, 7);
 
 test.beforeAll(() => {
   const raw = execFileSync("npx", ["supabase", "status", "-o", "json"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
@@ -24,12 +30,31 @@ test("uploading a photo generates derivatives, and deleting it removes the deriv
   await page.waitForURL(/\/en\/admin$/);
 
   await page.goto("/en/admin/media");
-  await page.locator("#media-upload").setInputFiles("public/images/products/rana-tower.jpg");
+  const fixture = join(tmpdir(), `media-test-${tag}.jpg`);
+  cpSync("public/images/products/rana-tower.jpg", fixture);
+  await page.locator("#media-upload").setInputFiles(fixture);
   await expect(page.getByText("Uploaded.")).toBeVisible({ timeout: 20_000 });
   await page.waitForLoadState("networkidle");
 
-  // The list is newest-first, so the just-uploaded asset is the first card.
-  const card = page.locator("li").first();
+  // The uploaded file's name (sans extension) becomes its English alt text,
+  // which uniquely identifies this card regardless of list order. Each card
+  // has exactly one alt_en input, in the same order as the <li> cards.
+  const altInputs = page.locator('input[name="alt_en"]');
+  let cardIndex = -1;
+  await expect
+    .poll(
+      async () => {
+        const count = await altInputs.count();
+        for (let i = 0; i < count; i++) {
+          if ((await altInputs.nth(i).inputValue()).includes(tag)) return (cardIndex = i);
+        }
+        return -1;
+      },
+      { timeout: 20_000 },
+    )
+    .not.toBe(-1);
+  const card = page.locator("li").nth(cardIndex);
+
   let path = "";
   await expect
     .poll(
