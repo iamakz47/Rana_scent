@@ -37,23 +37,12 @@ test("uploading a photo generates derivatives, and deleting it removes the deriv
   await page.waitForLoadState("networkidle");
 
   // The uploaded file's name (sans extension) becomes its English alt text,
-  // which uniquely identifies this card regardless of list order. Each card
-  // has exactly one alt_en input, in the same order as the <li> cards.
-  const altInputs = page.locator('input[name="alt_en"]');
-  let cardIndex = -1;
-  await expect
-    .poll(
-      async () => {
-        const count = await altInputs.count();
-        for (let i = 0; i < count; i++) {
-          if ((await altInputs.nth(i).inputValue()).includes(tag)) return (cardIndex = i);
-        }
-        return -1;
-      },
-      { timeout: 20_000 },
-    )
-    .not.toBe(-1);
-  const card = page.locator("li").nth(cardIndex);
+  // which uniquely identifies this card. Other specs upload photos of their
+  // own against this same shared stack, reordering the list concurrently, so
+  // the card is found by filtering on its current alt_en value in one query
+  // rather than resolving an index that could go stale between polls.
+  const card = page.locator("li").filter({ has: page.locator(`input[name="alt_en"][value*="${tag}"]`) });
+  await expect(card).toHaveCount(1, { timeout: 20_000 });
 
   let path = "";
   await expect
