@@ -245,8 +245,9 @@ export async function reconcilePayments(minAgeSeconds = 120): Promise<Record<str
   const { data: expired } = await db.rpc("expire_unpaid_orders");
   counts.expired = Number(expired ?? 0);
   if (counts.expired > 0 || counts.charges > 0) catalogStockChanged();
-  const emails = await dispatchEmails(50);
-  counts.emailsSent = emails.sent;
+  const emails = await dispatchEmails({ maxMessages: 40, timeBudgetMs: 30_000 });
+  counts.emailsAccepted = emails.accepted;
+  counts.emailsRetrying = emails.retried;
   counts.emailsFailed = emails.failed;
   return counts;
 }

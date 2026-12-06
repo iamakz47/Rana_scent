@@ -256,11 +256,11 @@ describe("rate limiting", () => {
 describe("email outbox", () => {
   it("queues confirmation emails for cash-on-delivery orders", async () => {
     const { data } = await anon.rpc("place_order", { p_payload: payload({ payment_method: "cod", email: "buyer@example.test" }) });
-    expect(await emails(data.order_id)).toEqual(["order_confirmation", "staff_new_cod_order"]);
+    expect(await emails(data.order_id)).toEqual(["order_confirmation", "owner_new_order"]);
     const { data: rows } = await service.from("email_messages").select("audience, to_email, status").eq("order_id", data.order_id).order("audience");
     expect(rows).toEqual([
-      { audience: "customer", to_email: "buyer@example.test", status: "queued" },
-      { audience: "staff", to_email: "orders@example.test", status: "queued" },
+      { audience: "customer", to_email: "buyer@example.test", status: "pending" },
+      { audience: "staff", to_email: "orders@example.test", status: "pending" },
     ]);
   });
 
@@ -276,7 +276,7 @@ describe("email outbox", () => {
     }
     expect(await emails(order.order_id)).toEqual([
       "order_delivered", "order_out_for_delivery", "order_processing", "order_ready_for_delivery",
-      "payment_succeeded", "staff_new_paid_order",
+      "owner_new_order", "payment_succeeded",
     ]);
   });
 
@@ -305,24 +305,24 @@ describe("email outbox", () => {
     expect(error).toBeNull();
     expect(batch.length).toBeGreaterThan(0);
     // Each claim counts an attempt (rows retried from earlier local runs may be past their first).
-    expect(batch.every((m: { status: string; attempts: number }) => m.status === "sending" && m.attempts >= 1)).toBe(true);
+    expect(batch.every((m: { status: string; attempts: number; lease_token: string }) => m.status === "processing" && m.attempts >= 1 && m.lease_token)).toBe(true);
     // Claimed rows are not handed out twice.
     const second = await service.rpc("claim_email_batch", { p_limit: 100 });
     const firstIds = new Set(batch.map((m: { id: string }) => m.id));
     expect(second.data.some((m: { id: string }) => firstIds.has(m.id))).toBe(false);
 
     const [ok, bad] = batch;
-    await service.rpc("finish_email", { p_id: ok.id, p_ok: true, p_provider: "test", p_provider_message_id: "m1", p_subject: "s", p_error: "" });
-    await service.rpc("finish_email", { p_id: bad.id, p_ok: false, p_provider: "test", p_provider_message_id: "", p_subject: "s", p_error: "Timeout" });
+    const finish = (m: { id: string; lease_token: string }, args: Record<string, unknown>) =>
+      service.rpc("finish_email_attempt", { p_id: m.id, p_lease: m.lease_token, ...args });
+    expect((await finish(ok, { p_outcome: "accepted", p_provider: "test", p_provider_message_id: "m1" })).data).toBe("accepted");
+    expect((await finish(bad, { p_outcome: "retry", p_provider: "test", p_error_category: "transient", p_error_code: "timeout", p_error: "Timeout", p_retry_at: new Date(Date.now() + 60_000).toISOString() })).data).toBe("retry_scheduled");
     const { data: rows } = await service.from("email_messages").select("id, status, last_error, next_attempt_at").in("id", [ok.id, bad.id]);
     const byId = Object.fromEntries(rows!.map((r) => [r.id, r]));
-    expect(byId[ok.id].status).toBe("sent");
-    expect(byId[bad.id]).toMatchObject({ status: "failed", last_error: "Timeout" });
+    expect(byId[ok.id].status).toBe("accepted");
+    expect(byId[bad.id]).toMatchObject({ status: "retry_scheduled", last_error: "Timeout" });
     expect(new Date(byId[bad.id].next_attempt_at).getTime()).toBeGreaterThan(Date.now());
     // Release everything else so later tests start clean.
-    for (const m of batch.slice(2)) {
-      await service.rpc("finish_email", { p_id: m.id, p_ok: true, p_provider: "test", p_provider_message_id: "", p_subject: "", p_error: "" });
-    }
+    for (const m of [...batch.slice(2), ...second.data]) await finish(m, { p_outcome: "accepted", p_provider: "test" });
   });
 
   it("lets order staff read the history but not customers or editors", async () => {

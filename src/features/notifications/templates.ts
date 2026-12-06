@@ -19,9 +19,9 @@ export const customerKinds = [
   "refund_initiated",
   "refund_completed",
 ] as const;
+// The owner's new-order email and the settings test email are rendered by
+// owner-email.ts ("owner_new_order", "owner_test").
 export const staffKinds = [
-  "staff_new_paid_order",
-  "staff_new_cod_order",
   "staff_payment_attention",
   "staff_refund_requested",
   "staff_low_stock",
@@ -190,14 +190,6 @@ function copyFor(kind: EmailKind, ctx: EmailContext): Copy {
       return ar
         ? { subject: `تم استرداد ${money(ctx.refundFils ?? 0)} للطلب رقم ${n}`, heading: "تم الاسترداد", body: [`اكتمل استرداد مبلغ ${money(ctx.refundFils ?? 0)}.`], cta: orderCta }
         : { subject: `Refund of ${money(ctx.refundFils ?? 0)} completed for order #${n}`, heading: "Refund completed", body: [`Your refund of ${money(ctx.refundFils ?? 0)} has been completed.`], cta: orderCta };
-    case "staff_new_paid_order":
-      return ar
-        ? { subject: `طلب مدفوع جديد رقم ${n} (${money(ctx.order?.totalFils ?? 0)})`, heading: "طلب مدفوع جديد", body: ["تم تأكيد الدفع من بوابة الدفع. الطلب جاهز للتجهيز."], cta: adminCta }
-        : { subject: `New paid order #${n} (${money(ctx.order?.totalFils ?? 0)})`, heading: "New paid order", body: ["Payment was confirmed by the payment provider. The order is ready to prepare."], cta: adminCta };
-    case "staff_new_cod_order":
-      return ar
-        ? { subject: `طلب دفع عند الاستلام رقم ${n} (${money(ctx.order?.totalFils ?? 0)})`, heading: "طلب جديد (دفع عند الاستلام)", body: ["يُنصح بتأكيد الطلب مع العميل هاتفيًا قبل الشحن."], cta: adminCta }
-        : { subject: `New cash-on-delivery order #${n} (${money(ctx.order?.totalFils ?? 0)})`, heading: "New cash-on-delivery order", body: ["Consider confirming the order with the customer by phone before dispatch."], cta: adminCta };
     case "staff_payment_attention": {
       const why = ctx.reason === "amount_mismatch"
         ? (ar ? "المبلغ الذي أكدته بوابة الدفع لا يطابق إجمالي الطلب. لا تُجهّز الطلب قبل المراجعة." : "The amount confirmed by the payment provider doesn't match the order total. Don't fulfil the order until it's reviewed.")
@@ -229,9 +221,8 @@ function copyFor(kind: EmailKind, ctx: EmailContext): Copy {
   }
 }
 
-function addressLine(order: EmailOrder, locale: Locale): string {
+export function formatAddress(a: EmailOrder["address"], locale: Locale): string {
   const t = L[locale];
-  const a = order.address;
   const parts = [
     governorateNames[a.governorate]?.[locale] ?? a.governorate,
     a.area,
@@ -279,14 +270,16 @@ function orderSummaryHtml(order: EmailOrder, locale: Locale, staff: boolean): st
 <tr><td colspan="3" style="padding:0 0 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#8a7a6a">${escapeHtml(t.order(order.number))} · ${escapeHtml(t.items)}</td></tr>
 ${rows}${totals}</table>
 <p style="margin:14px 0 0;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#8a7a6a">${escapeHtml(t.deliverTo)}</p>
-<p style="margin:4px 0 0;font-size:14px;color:#352a24">${escapeHtml(addressLine(order, locale))}</p>${contact}
+<p style="margin:4px 0 0;font-size:14px;color:#352a24">${escapeHtml(formatAddress(order.address, locale))}</p>${contact}
 <p style="margin:12px 0 0;font-size:14px;color:#352a24">${escapeHtml(t.payment)}: ${escapeHtml(payment)}</p>${tracking}${eta}`;
 }
 
-function safeUrl(url: string | undefined): string | null {
+// Only http(s) links (https only for images, which mail clients proxy).
+export function safeUrl(url: string | undefined, httpsOnly = false): string | null {
   if (!url) return null;
   try {
     const parsed = new URL(url);
+    if (httpsOnly) return parsed.protocol === "https:" ? parsed.toString() : null;
     return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.toString() : null;
   } catch {
     return null;
@@ -337,7 +330,7 @@ ${staff ? "" : `<p style="margin:22px 0 0;font-size:13px;color:#6b5d50">${escape
     for (const i of o.items) textParts.push(`- ${i.name}${i.label ? ` (${i.label})` : ""} × ${i.quantity}: ${formatKWD(i.lineTotalFils, ctx.locale)}`);
     textParts.push(`${t.total}: ${formatKWD(o.totalFils, ctx.locale)}`);
     if (o.refundedFils > 0) textParts.push(`${t.refunded}: ${formatKWD(o.refundedFils, ctx.locale)}`);
-    textParts.push(`${t.deliverTo}: ${addressLine(o, ctx.locale)}`);
+    textParts.push(`${t.deliverTo}: ${formatAddress(o.address, ctx.locale)}`);
     if (o.trackingNumber) textParts.push(`${t.tracking}: ${o.trackingNumber}`);
   }
   if (ctaUrl) textParts.push("", `${copy.cta!.label}: ${ctaUrl}`);

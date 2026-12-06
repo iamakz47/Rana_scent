@@ -3,11 +3,14 @@ import Link from "next/link";
 import { localePath } from "@/i18n/config";
 import { formatKWD } from "@/lib/money";
 import { getCatalogSource } from "@/lib/server-env";
+import { createClient } from "@/lib/supabase/server";
 import { can, requireStaff } from "@/features/admin/auth/dal";
 import { getDashboard } from "@/features/admin/data/dashboard";
 import { formatDateTime, formatNumber } from "@/features/admin/format";
 import { getAdminDictionary } from "@/features/admin/i18n";
 import { AdminPageHeader, adminButton, Notice, Panel } from "@/features/admin/ui/primitives";
+import { getEmailHealth } from "@/features/notifications/admin-status";
+import { issueSeverity } from "@/features/notifications/health";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getAdminDictionary();
@@ -36,7 +39,13 @@ function Stat({ label, value, note, href }: { label: string; value: string; note
 
 export default async function DashboardPage({ searchParams }: PageProps<"/[lang]/admin">) {
   const staff = await requireStaff("dashboard.view");
-  const [{ locale, t }, data, query] = await Promise.all([getAdminDictionary(), getDashboard(staff), searchParams]);
+  const [{ locale, t }, data, query, emailHealth] = await Promise.all([
+    getAdminDictionary(),
+    getDashboard(staff),
+    searchParams,
+    // Email problems are shown here, not emailed: a broken email service can't report itself.
+    can(staff, "settings.write") ? createClient().then((db) => getEmailHealth(db)).catch(() => null) : null,
+  ]);
   const n = (value: number) => formatNumber(value, locale);
   const href = (path: string) => localePath(locale, path);
   const source = getCatalogSource();
@@ -50,6 +59,16 @@ export default async function DashboardPage({ searchParams }: PageProps<"/[lang]
       />
 
       {query.denied ? <Notice tone="warning">{t.common.denied}</Notice> : null}
+
+      {emailHealth?.level === "error" ? (
+        <Notice tone="danger">
+          <strong className="font-medium">{t.notify.dashboardBanner}</strong>{" "}
+          {t.notify.issues[emailHealth.issues.find((issue) => issueSeverity(issue) === "error") ?? ""]}{" "}
+          <Link href={href("/admin/settings#email-notifications")} className="font-medium underline underline-offset-2">
+            {t.notify.dashboardLink}
+          </Link>
+        </Notice>
+      ) : null}
 
       <section aria-label={t.dashboard.title} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {data.products ? (

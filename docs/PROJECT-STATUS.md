@@ -1,6 +1,6 @@
 # Rana Scent — project status and handover
 
-_Last updated: 2026-11-15._
+_Last updated: 2026-12-05._
 
 ## Overview
 
@@ -136,6 +136,24 @@ pricing and stock, built on the Phase 2 `bundle_items` table. Full details:
   - cart prices synced from the server.
 - Forms keep what customers typed when the server rejects a submission.
 - Full details and the go-live checklist: `docs/phase-4-launch-readiness.md`.
+
+### Phase 10: order email notifications (awaiting review)
+- The owner is emailed about every confirmed order: cash on delivery when
+  placed, online orders only after the payment provider verified the capture.
+  Never for unpaid/failed/abandoned checkouts, never twice.
+- Arabic (default) or English email built from the order snapshot: customer,
+  address, items with thumbnails, colours, sizes, free fragrances, bundles,
+  discount, delivery, total, payment status, note and a "View order" button.
+- Durable outbox with leases, Resend idempotency keys, back-off with jitter,
+  per-minute Supabase Cron recovery, signed Resend delivery webhooks, and
+  honest handling of uncertain outcomes (no duplicate risk after 24 h).
+- Admin: recipients (main + up to 5), language, on/off, test email, service
+  status, failed list with Retry, dashboard warning; order page delivery status.
+- Not applied to production yet. Needs the business's own domain verified in
+  Resend, `RESEND_API_KEY`, `EMAIL_FROM`, `RESEND_WEBHOOK_SECRET` in Vercel and
+  two Vault secrets. Real delivery is not verified yet.
+- Details: `docs/phase-10-email-notifications.md`; owner guide:
+  `docs/email-notifications-owner-guide.md`.
 
 ## Sample data (provisional, replace with real details)
 
