@@ -24,7 +24,9 @@ export function ResponsiveImage({ src, variants, alt, sizes, priority, className
 
   if (!variants?.length) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={src} alt={alt} loading={loading} fetchPriority={fetchPriority} decoding="async" className={positioned} />;
+    return (
+      <img src={src} data-src={src} alt={alt} loading={loading} fetchPriority={fetchPriority} decoding="async" className={positioned} />
+    );
   }
 
   const webpSrcSet = variants.map((v) => `${v.webp} ${v.width}w`).join(", ");
@@ -38,6 +40,7 @@ export function ResponsiveImage({ src, variants, alt, sizes, priority, className
         src={largest.fallback}
         srcSet={fallbackSrcSet}
         sizes={sizes}
+        data-src={src}
         alt={alt}
         loading={loading}
         fetchPriority={fetchPriority}
