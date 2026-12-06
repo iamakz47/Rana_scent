@@ -20,10 +20,13 @@ const internalPath = z
   .string()
   .regex(/^\/(?!\/)[A-Za-z0-9\-._~/?=&#%]*$/, "Use an internal path such as /collections/refills");
 
+const imageVariant = z.object({ width: z.number().int().positive(), webp: z.string().min(1), fallback: z.string().min(1) });
+
 const bannerImage = z.object({
   src: z.string().min(1),
   width: z.number().int().positive(),
   height: z.number().int().positive(),
+  variants: z.array(imageVariant).optional(),
 });
 
 export const slideArtworks = ["diffusers", "refills", "accessories"] as const;

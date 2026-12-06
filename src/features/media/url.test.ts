@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mediaUrl } from "./url";
+import { mediaUrl, mediaVariants } from "./url";
 
 const envMock = vi.hoisted(() => ({
   isSupabaseConfigured: vi.fn(() => true),
@@ -46,5 +46,44 @@ describe("mediaUrl", () => {
   it("returns an empty string when Supabase isn't configured", () => {
     envMock.isSupabaseConfigured.mockReturnValue(false);
     expect(mediaUrl({ bucket: "media", path: "library/abc.jpg" })).toBe("");
+  });
+});
+
+describe("mediaVariants", () => {
+  it("builds a webp + jpg pair per width, next to the original", () => {
+    envMock.getSupabaseEnv.mockReturnValue({ url: "https://project.supabase.co", publishableKey: "key" });
+    const variants = mediaVariants({ bucket: "media", path: "library/abc.jpg" }, [320, 640], false);
+    expect(variants).toEqual([
+      {
+        width: 320,
+        webp: "https://project.supabase.co/storage/v1/object/public/media/library/abc-320.webp",
+        fallback: "https://project.supabase.co/storage/v1/object/public/media/library/abc-320.jpg",
+      },
+      {
+        width: 640,
+        webp: "https://project.supabase.co/storage/v1/object/public/media/library/abc-640.webp",
+        fallback: "https://project.supabase.co/storage/v1/object/public/media/library/abc-640.jpg",
+      },
+    ]);
+  });
+
+  it("uses a PNG fallback for assets with transparency", () => {
+    envMock.getSupabaseEnv.mockReturnValue({ url: "https://project.supabase.co", publishableKey: "key" });
+    const [variant] = mediaVariants({ bucket: "media", path: "library/abc.png" }, [320], true);
+    expect(variant.fallback).toBe("https://project.supabase.co/storage/v1/object/public/media/library/abc-320.png");
+  });
+
+  it("returns no variants for a static asset, even with widths recorded", () => {
+    expect(mediaVariants({ bucket: "static", path: "images/hero.jpg" }, [320, 640], false)).toEqual([]);
+  });
+
+  it("returns no variants when none have been generated yet", () => {
+    expect(mediaVariants({ bucket: "media", path: "library/abc.jpg" }, null, false)).toEqual([]);
+    expect(mediaVariants({ bucket: "media", path: "library/abc.jpg" }, [], false)).toEqual([]);
+  });
+
+  it("returns no variants when Supabase isn't configured", () => {
+    envMock.isSupabaseConfigured.mockReturnValue(false);
+    expect(mediaVariants({ bucket: "media", path: "library/abc.jpg" }, [320], false)).toEqual([]);
   });
 });

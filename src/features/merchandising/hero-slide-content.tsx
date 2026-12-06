@@ -1,6 +1,6 @@
 import Image from "next/image";
+import { ResponsiveImage } from "@/components/brand/responsive-image";
 import { ButtonLink } from "@/components/ui/button";
-import { isLocalMedia } from "@/features/media/url";
 import { localePath, type Locale } from "@/i18n/config";
 import { cn } from "@/lib/cn";
 import type { HeroSlide } from "./hero-slides";
@@ -25,24 +25,22 @@ export function HeroSlideContent({ slide, locale, priority }: Props) {
           {media.desktop || media.mobile ? (
             <>
               {media.mobile && (
-                <Image
+                <ResponsiveImage
                   src={media.mobile.src}
+                  variants={media.mobile.variants}
                   alt={media.alt[locale]}
-                  fill
                   priority={priority}
                   sizes="100vw"
-                  unoptimized={isLocalMedia(media.mobile.src)}
                   className="object-contain lg:hidden"
                 />
               )}
               {media.desktop && (
-                <Image
+                <ResponsiveImage
                   src={media.desktop.src}
+                  variants={media.desktop.variants}
                   alt={media.alt[locale]}
-                  fill
                   priority={priority}
                   sizes="(min-width: 1024px) 50vw, 100vw"
-                  unoptimized={isLocalMedia(media.desktop.src)}
                   className={cn("object-contain", media.mobile && "hidden lg:block")}
                 />
               )}

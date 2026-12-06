@@ -1,11 +1,13 @@
-import Image from "next/image";
 import type { ReactNode } from "react";
-import { isLocalMedia } from "@/features/media/url";
+import { ResponsiveImage } from "@/components/brand/responsive-image";
+import type { ImageVariant } from "@/features/media/url";
 import { cn } from "@/lib/cn";
 
 type Props = {
   // A real photo, or undefined when Rana Scent hasn't supplied one yet.
   src?: string;
+  // Pre-generated WebP + fallback derivatives for `src`, when available.
+  variants?: ImageVariant[];
   alt: string;
   sizes: string;
   // Text for the empty state ("Photo coming soon"); always shown when there is no photo.
@@ -23,18 +25,17 @@ type Props = {
 // away into the warm stage colour behind it. The wrapper paints that stage
 // colour itself (bg-beige by default, override via className) so the blend
 // still works when a hover transform creates a new stacking context.
-export function ProductVisual({ src, alt, sizes, pendingLabel, priority, className, backdrop }: Props) {
+export function ProductVisual({ src, variants, alt, sizes, pendingLabel, priority, className, backdrop }: Props) {
   if (src) {
     return (
       <div className={cn("relative overflow-hidden bg-beige", className)}>
         {backdrop}
-        <Image
+        <ResponsiveImage
           src={src}
+          variants={variants}
           alt={alt}
-          fill
           sizes={sizes}
           priority={priority}
-          unoptimized={isLocalMedia(src)}
           className="object-contain p-[7%] mix-blend-multiply"
         />
       </div>

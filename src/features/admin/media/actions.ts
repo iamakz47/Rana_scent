@@ -1,7 +1,6 @@
 "use server";
 
 import { updateTag } from "next/cache";
-import sharp from "sharp";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { mediaUrl } from "@/features/media/url";
@@ -9,6 +8,7 @@ import { CATALOG_TAG, HOMEPAGE_TAG } from "@/features/catalog/cache-tags";
 import { actionDictionary, dbErrorMessage } from "@/features/admin/action-locale";
 import { authorize } from "@/features/admin/auth/dal";
 import type { ActionResult } from "@/features/admin/ui/form";
+import { processImage, type ProcessedImage } from "./process";
 import {
   isImageMime,
   isSafeMediaPath,
@@ -16,7 +16,17 @@ import {
   mediaFolders,
   mediaPath,
   sniffImageType,
+  variantPath,
 } from "./validation";
+
+// Every derivative path this processed image's variants would occupy
+// alongside `originalPath` ("<id>-<width>.webp" and "<id>-<width>.<ext>").
+function variantPaths(originalPath: string, processed: ProcessedImage): string[] {
+  return processed.variants.flatMap((v) => [
+    variantPath(originalPath, v.width, "webp"),
+    variantPath(originalPath, v.width, processed.fallbackExt),
+  ]);
+}
 
 // A newly registered photo, returned so editors can use it immediately.
 export type UploadedAsset = { id: string; url: string; alt: string; width: number | null; height: number | null };
@@ -67,22 +77,34 @@ export async function registerUpload(input: {
 
   const bytes = new Uint8Array(await blob.arrayBuffer());
   const mime = sniffImageType(bytes);
-  const discard = async (message: string): Promise<ActionResult> => {
-    await storage.remove([input.path]);
+  const discard = async (message: string, extraPaths: string[] = []): Promise<ActionResult> => {
+    await storage.remove([input.path, ...extraPaths]);
     return { status: "error", message };
   };
   if (bytes.byteLength > MAX_UPLOAD_BYTES) return discard(t.media.tooLarge);
   if (!mime || !input.path.endsWith(`.${{ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/avif": "avif" }[mime]}`)) {
     return discard(t.media.badType);
   }
-  let width: number | null = null;
-  let height: number | null = null;
+
+  let processed: ProcessedImage;
   try {
-    const meta = await sharp(bytes).metadata();
-    width = meta.width ?? null;
-    height = meta.height ?? null;
+    processed = await processImage(bytes);
   } catch {
     return discard(t.media.badType);
+  }
+  const { width, height, hasAlpha, variants } = processed;
+  const variantWidths = variants.map((v) => v.width);
+  const derivativePaths = variantPaths(input.path, processed);
+
+  for (const variant of variants) {
+    const webpPath = variantPath(input.path, variant.width, "webp");
+    const fallbackPath = variantPath(input.path, variant.width, processed.fallbackExt);
+    const fallbackContentType = processed.fallbackExt === "png" ? "image/png" : "image/jpeg";
+    const [webpUpload, fallbackUpload] = await Promise.all([
+      storage.upload(webpPath, variant.webp, { contentType: "image/webp", cacheControl: "31536000", upsert: true }),
+      storage.upload(fallbackPath, variant.fallback, { contentType: fallbackContentType, cacheControl: "31536000", upsert: true }),
+    ]);
+    if (webpUpload.error || fallbackUpload.error) return discard(t.media.processingFailed, derivativePaths);
   }
 
   const altAr = input.altAr.trim().slice(0, 200);
@@ -90,15 +112,21 @@ export async function registerUpload(input: {
 
   if (input.replaceId) {
     const id = z.uuid().safeParse(input.replaceId);
-    if (!id.success) return discard(t.common.error);
-    const { data: old } = await supabase.from("media_assets").select("bucket, path").eq("id", id.data).maybeSingle();
-    if (!old || old.bucket !== "media") return discard(t.media.siteAssetHint);
+    if (!id.success) return discard(t.common.error, derivativePaths);
+    const { data: old } = await supabase
+      .from("media_assets")
+      .select("bucket, path, variant_widths, has_alpha")
+      .eq("id", id.data)
+      .maybeSingle();
+    if (!old || old.bucket !== "media") return discard(t.media.siteAssetHint, derivativePaths);
     const { error } = await supabase
       .from("media_assets")
-      .update({ path: input.path, mime_type: mime, size_bytes: bytes.byteLength, width, height })
+      .update({ path: input.path, mime_type: mime, size_bytes: bytes.byteLength, width, height, variant_widths: variantWidths, has_alpha: hasAlpha })
       .eq("id", id.data);
-    if (error) return discard(dbErrorMessage(error, t));
-    await storage.remove([old.path]);
+    if (error) return discard(dbErrorMessage(error, t), derivativePaths);
+    const oldFallbackExt = old.has_alpha ? "png" : "jpg";
+    const oldDerivatives = (old.variant_widths ?? []).flatMap((w) => [variantPath(old.path, w, "webp"), variantPath(old.path, w, oldFallbackExt)]);
+    await storage.remove([old.path, ...oldDerivatives]);
   } else {
     const { data: created, error } = await supabase.from("media_assets").insert({
       bucket: "media",
@@ -107,10 +135,12 @@ export async function registerUpload(input: {
       size_bytes: bytes.byteLength,
       width,
       height,
+      variant_widths: variantWidths,
+      has_alpha: hasAlpha,
       alt_ar: altAr,
       alt_en: altEn,
     }).select("id").single();
-    if (error || !created) return discard(dbErrorMessage(error, t));
+    if (error || !created) return discard(dbErrorMessage(error, t), derivativePaths);
     updateTag(CATALOG_TAG);
     updateTag(HOMEPAGE_TAG);
     return {

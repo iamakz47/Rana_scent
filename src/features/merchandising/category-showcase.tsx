@@ -55,6 +55,7 @@ export function CategoryShowcase({
       visual: (
         <ProductVisual
           src={category.image?.src}
+          variants={category.image?.variants}
           alt=""
           pendingLabel={dict.common.photoComingSoon}
           sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 72vw"
@@ -70,7 +71,7 @@ export function CategoryShowcase({
       body: dict.home.offersCardBody,
       offers: true,
       visual: offerImage ? (
-        <ProductVisual src={offerImage.src} alt="" pendingLabel={dict.common.photoComingSoon} sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 72vw" backdrop={arch} className={zoom} />
+        <ProductVisual src={offerImage.src} variants={offerImage.variants} alt="" pendingLabel={dict.common.photoComingSoon} sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 72vw" backdrop={arch} className={zoom} />
       ) : (
         // No offer photo yet: a gold panel with a simple gift-bundle motif.
         <div className={cn(zoom, "relative grid place-items-center bg-[radial-gradient(120%_90%_at_50%_0%,color-mix(in_oklab,var(--color-gold)_55%,transparent),transparent_70%)]")}>

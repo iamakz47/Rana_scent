@@ -39,3 +39,17 @@ export function mediaPath(folder: MediaFolder, id: string, mime: ImageMime): str
 export function isSafeMediaPath(path: string): boolean {
   return /^(products|categories|hero|library)\/[0-9a-f-]{36}\.(jpg|png|webp|avif)$/.test(path);
 }
+
+// Breakpoints the responsive image pipeline generates a derivative for, up
+// to (and including) the original width — never upscaled beyond what was
+// actually uploaded. See features/admin/media/process.ts.
+export const VARIANT_BREAKPOINTS = [320, 640, 960, 1280, 1600] as const;
+
+// A derivative's path: "<original-without-extension>-<width>.<ext>", next
+// to the original in the same folder (matches the Storage policy's
+// "(-[0-9]{1,5})?" suffix).
+export function variantPath(originalPath: string, width: number, ext: "webp" | "jpg" | "png"): string {
+  const dot = originalPath.lastIndexOf(".");
+  const prefix = dot === -1 ? originalPath : originalPath.slice(0, dot);
+  return `${prefix}-${width}.${ext}`;
+}

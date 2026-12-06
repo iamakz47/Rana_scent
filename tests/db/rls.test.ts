@@ -429,6 +429,28 @@ describe("media library", () => {
     await editor.client.storage.from("media").remove([path]);
   });
 
+  it("media editors upload width-suffixed derivatives next to an original, nothing else", async () => {
+    const id = crypto.randomUUID();
+    const derivative = await editor.client.storage
+      .from("media")
+      .upload(`library/${id}-640.webp`, PNG, { contentType: "image/webp" });
+    expect(derivative.error).toBeNull();
+
+    // Upsert (the pipeline's idempotent re-upload path) goes through the
+    // UPDATE policy, which must accept the same derivative naming.
+    const reupload = await editor.client.storage
+      .from("media")
+      .upload(`library/${id}-640.webp`, PNG, { contentType: "image/webp", upsert: true });
+    expect(reupload.error).toBeNull();
+
+    for (const bad of [`library/${id}-abc.webp`, `library/${id}/640.webp`, `library/${id}-640.svg`, `secret/${id}-640.webp`]) {
+      const attempt = await editor.client.storage.from("media").upload(bad, PNG, { contentType: "image/webp" });
+      expect(attempt.error).not.toBeNull();
+    }
+
+    await editor.client.storage.from("media").remove([`library/${id}-640.webp`]);
+  });
+
   it("site photography cannot be deleted and in-use media is protected", async () => {
     const { data: statics } = await editor.client.from("media_assets").select("id").eq("bucket", "static");
     expect(statics!.length).toBeGreaterThan(0);

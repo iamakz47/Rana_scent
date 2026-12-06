@@ -351,6 +351,7 @@ export const adminEn = {
     inUseCannotDelete: "This image is in use. Remove it from its products, categories or slides first.",
     tooLarge: "Each image must be 8 MB or smaller.",
     badType: "Only JPEG, PNG, WebP or AVIF images are accepted.",
+    processingFailed: "The image couldn't be prepared for the website. Try a different photo.",
     choose: "Choose",
     chosen: "Selected",
     folder: "Use",
