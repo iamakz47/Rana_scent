@@ -23,8 +23,8 @@ export function ResponsiveImage({ src, variants, alt, sizes, priority, className
   const positioned = cn("absolute inset-0 h-full w-full", className);
 
   if (!variants?.length) {
-    // eslint-disable-next-line @next/next/no-img-element
     return (
+      // eslint-disable-next-line @next/next/no-img-element
       <img src={src} data-src={src} alt={alt} loading={loading} fetchPriority={fetchPriority} decoding="async" className={positioned} />
     );
   }
