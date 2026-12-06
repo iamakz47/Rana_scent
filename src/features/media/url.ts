@@ -7,7 +7,12 @@ export type MediaRef = { bucket: string; path: string };
 export function mediaUrl(asset: MediaRef): string {
   if (asset.bucket === "static") return `/${asset.path}`;
   if (!isSupabaseConfigured()) return "";
-  return `${getSupabaseEnv().url}/storage/v1/object/public/media/${asset.path}`;
+  // The configured base URL may carry a trailing slash (seen on production);
+  // joining it with a leading-slash path would otherwise double the slash,
+  // which Supabase Storage tolerates but Vercel's image optimizer rejects
+  // outright (400 INVALID_IMAGE_OPTIMIZE_REQUEST), breaking every photo.
+  const base = getSupabaseEnv().url.replace(/\/+$/, "");
+  return `${base}/storage/v1/object/public/media/${asset.path}`;
 }
 
 // True for a file shipped in /public (served as-is, already sized and
