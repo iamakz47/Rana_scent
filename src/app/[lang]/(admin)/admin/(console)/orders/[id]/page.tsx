@@ -19,6 +19,7 @@ import {
 } from "@/features/admin/orders/order-controls";
 import { cancellableStatuses, orderStatusTone, staffNextStatuses } from "@/features/admin/orders/transitions";
 import { AdminPageHeader, Badge, Panel } from "@/features/admin/ui/primitives";
+import { canRetryEmail, emailProblemText, emailStatusTone } from "@/features/notifications/admin-view";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getAdminDictionary();
@@ -39,7 +40,7 @@ export default async function OrderDetailPage({ params }: PageProps<"/[lang]/adm
     supabase.from("refund_requests").select("*").eq("order_id", id).order("created_at"),
     supabase
       .from("email_messages")
-      .select("id, kind, audience, to_email, status, attempts, provider, last_error, created_at, sent_at")
+      .select("id, kind, audience, to_email, status, attempts, provider, error_code, last_error, created_at, accepted_at, delivered_at, next_attempt_at")
       .eq("order_id", id)
       .order("created_at"),
     can(staff, "staff.read") ? supabase.rpc("list_staff") : Promise.resolve({ data: [] as Array<{ user_id: string; display_name: string; email: string }> }),
@@ -345,30 +346,38 @@ export default async function OrderDetailPage({ params }: PageProps<"/[lang]/adm
           <p className="text-step--1 text-ink-soft">{t.p4.emailsEmpty}</p>
         ) : (
           <ul className="divide-y divide-ink/8 text-step--1">
-            {(emails ?? []).map((e) => (
-              <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <span>
-                  <Badge tone={e.status === "sent" ? "success" : e.status === "failed" ? "danger" : "neutral"}>
-                    {t.p4.emailStatus[e.status] ?? e.status}
-                  </Badge>{" "}
-                  {t.p4.emailKinds[e.kind] ?? e.kind}
-                  <span className="block text-[0.72rem] text-ink-soft" dir="ltr">
-                    {e.to_email || "—"}
-                    {e.provider === "test" ? ` · ${t.p4.testMode}` : e.provider === "suppressed" ? ` · ${t.p4.suppressed}` : ""}
-                    {e.attempts > 1 ? ` · ${t.p4.attempts}: ${e.attempts}` : ""}
+            {(emails ?? []).map((e) => {
+              const problem = emailProblemText(e, t.notify);
+              return (
+                <li key={e.id} className="flex flex-wrap items-start justify-between gap-2 py-2">
+                  <span className="min-w-0">
+                    <Badge tone={emailStatusTone(e.status)}>{t.notify.statuses[e.status] ?? e.status}</Badge>{" "}
+                    {t.notify.kinds[e.kind] ?? e.kind}
+                    <span className="block text-[0.72rem] text-ink-soft">
+                      {t.notify.to}: <span dir="ltr">{e.to_email || t.notify.noAddress}</span>
+                      {e.provider === "test" ? ` · ${t.p4.testMode}` : ""}
+                      {e.attempts > 1 ? ` · ${format(t.notify.attempts, { count: e.attempts })}` : ""}
+                    </span>
+                    {e.status === "retry_scheduled" ? (
+                      <span className="block text-[0.72rem] text-ink-soft">
+                        {format(t.notify.nextRetry, { time: formatDateTime(e.next_attempt_at, locale) })}
+                      </span>
+                    ) : null}
+                    {problem ? <span className="block text-[0.72rem] text-[#86352b]">{problem}</span> : null}
                   </span>
-                  {e.status !== "sent" && e.last_error ? (
-                    <span className="block text-[0.72rem] text-ink-soft">{e.last_error}</span>
-                  ) : null}
-                </span>
-                <span className="flex items-center gap-2">
-                  <time dateTime={e.sent_at ?? e.created_at} className="text-[0.75rem] tabular-nums text-ink-soft">
-                    {formatDateTime(e.sent_at ?? e.created_at, locale)}
-                  </time>
-                  {writable && e.status === "failed" ? <EmailRetryForm id={order.id} emailId={e.id} /> : null}
-                </span>
-              </li>
-            ))}
+                  <span className="flex flex-wrap items-center gap-2">
+                    <time dateTime={e.delivered_at ?? e.accepted_at ?? e.created_at} className="text-[0.75rem] tabular-nums text-ink-soft">
+                      {e.delivered_at
+                        ? format(t.notify.deliveredAt, { time: formatDateTime(e.delivered_at, locale) })
+                        : e.accepted_at
+                          ? format(t.notify.sentAt, { time: formatDateTime(e.accepted_at, locale) })
+                          : formatDateTime(e.created_at, locale)}
+                    </time>
+                    {writable && canRetryEmail(e.status, e.kind) ? <EmailRetryForm id={order.id} emailId={e.id} /> : null}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         )}
       </Panel>

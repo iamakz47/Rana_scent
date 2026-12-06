@@ -38,6 +38,7 @@ export function ProductGallery({ product }: { product: Product }) {
               >
                 <ProductVisual
                   src={image?.src}
+                  variants={image?.variants}
                   alt={image?.alt[locale] ?? product.name[locale]}
                   pendingLabel={dict.common.photoComingSoon}
                   sizes="(min-width: 1024px) 55vw, 100vw"
@@ -66,6 +67,7 @@ export function ProductGallery({ product }: { product: Product }) {
           >
             <ProductVisual
               src={thumb.src}
+              variants={thumb.variants}
               alt=""
               pendingLabel={dict.common.photoComingSoon}
               sizes="20vw"

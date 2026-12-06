@@ -26,6 +26,7 @@ export function OfferCard({ offer, locale, dict }: { offer: Offer; locale: Local
       >
         <ProductVisual
           src={offer.image?.src}
+          variants={offer.image?.variants}
           alt={offer.image?.alt[locale] ?? offer.name[locale]}
           pendingLabel={dict.common.photoComingSoon}
           sizes="(min-width: 1536px) 25vw, (min-width: 1024px) 33vw, 50vw"
