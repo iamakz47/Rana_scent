@@ -263,9 +263,9 @@
     "shop": "Shop",
     "help": "Help",
     "company": "Company",
-    "shipping": "Shipping & returns",
-    "privacy": "Privacy policy",
-    "terms": "Terms & conditions",
+    "shipping": "Delivery & shipping",
+    "returns": "Returns & exchanges",
+    "privacy": "Privacy & terms",
     "rights": "All rights reserved.",
     "payments": "Payments: KNET, Visa, Mastercard and Apple Pay (coming with checkout).",
     "policies": "All policies"
@@ -382,23 +382,6 @@
         {
           "title": "Your choices",
           "body": "This section will describe how to access, correct or delete your information."
-        }
-      ]
-    },
-    "terms": {
-      "title": "Terms & conditions",
-      "sections": [
-        {
-          "title": "Orders",
-          "body": "This section will set out how orders are accepted and confirmed."
-        },
-        {
-          "title": "Pricing and payment",
-          "body": "Prices are in Kuwaiti dinar (KWD). Payment terms will be set out here."
-        },
-        {
-          "title": "Liability",
-          "body": "This section will be drafted and reviewed before launch."
         }
       ]
     }
@@ -658,16 +641,15 @@
   },
   "policies": {
     "title": "Policies",
-    "body": "How we handle orders, delivery, returns, refunds, warranty and your data.",
+    "body": "How we handle delivery, returns and exchanges, and your data.",
     "lastUpdated": "Last updated {date}",
-    "pending": "This policy is being finalised and will be published soon. For any question, please contact us.",
     "names": {
-      "returns": "Returns and exchanges",
+      "returns": "Return and exchange policy",
       "refunds": "Refunds",
       "warranty": "Warranty",
-      "delivery": "Delivery",
+      "delivery": "Delivery and shipping policy",
       "terms": "Terms and conditions",
-      "privacy": "Privacy policy"
+      "privacy": "Privacy policy and terms"
     }
   }
 }

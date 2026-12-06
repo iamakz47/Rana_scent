@@ -22,6 +22,7 @@ export function SiteFooter({ locale, dict, contact }: { locale: Locale; dict: Di
       links: [
         { label: dict.nav.faq, path: "/faq" },
         { label: dict.footer.shipping, path: "/shipping-returns" },
+        { label: dict.footer.returns, path: "/policies/returns" },
         { label: dict.nav.contact, path: "/contact" },
       ],
     },
@@ -30,7 +31,6 @@ export function SiteFooter({ locale, dict, contact }: { locale: Locale; dict: Di
       links: [
         { label: dict.nav.about, path: "/about" },
         { label: dict.footer.privacy, path: "/privacy" },
-        { label: dict.footer.terms, path: "/terms" },
         { label: dict.footer.policies, path: "/policies" },
       ],
     },

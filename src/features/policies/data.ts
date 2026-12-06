@@ -2,7 +2,7 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { isSupabaseConfigured } from "@/lib/env";
 import { createPublicClient } from "@/lib/supabase/public";
-import type { PolicyKey } from "./keys";
+import { isPolicyKey, type PolicyKey } from "./keys";
 
 export const POLICY_TAG = "policies";
 
@@ -23,4 +23,15 @@ export async function getPublishedPolicy(key: PolicyKey): Promise<PublishedPolic
   const { data, error } = await createPublicClient().rpc("get_policy", { p_key: key });
   if (error || !data) return null;
   return data as unknown as PublishedPolicy;
+}
+
+// Keys of the published policies, in the owner's order.
+export async function listPublishedPolicyKeys(): Promise<PolicyKey[]> {
+  "use cache";
+  cacheTag(POLICY_TAG);
+  cacheLife("hours");
+  if (!isSupabaseConfigured()) return [];
+  const { data, error } = await createPublicClient().rpc("list_published_policies");
+  if (error || !data) return [];
+  return data.map((row) => row.key).filter(isPolicyKey);
 }
