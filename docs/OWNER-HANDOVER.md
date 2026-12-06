@@ -1,0 +1,201 @@
+# Rana Scent — owner handover guide
+
+The one practical guide for running the store. Details live in the linked
+documents; this page tells you where to go. **No passwords or keys are
+written here, and none ever should be.**
+
+- Store: https://ranascent.vercel.app (Arabic `/ar`, English `/en`)
+- Admin: https://ranascent.vercel.app/ar/admin/login
+
+## 1. Admin access
+
+- Staff sign in at `/ar/admin/login` (or `/en/admin/login`) with email and password.
+- Roles: **Owner** (everything), **Manager**, **Editor** (products, photos,
+  content), **Support** (orders and messages). Only the owner manages staff,
+  settings, policies and email notifications.
+- Add staff: Admin → Staff. Remove people who leave on the same day.
+- Lost owner access: a developer can restore it from the Supabase SQL editor
+  with `select private.bootstrap_owner('<user id>', '<name>');`
+  (see `docs/phase-2-database.md`).
+
+## 2. Products and photographs
+
+- Admin → **Products**: create, edit, publish/unpublish. A product is only
+  visible to customers when **Published**.
+- Admin → **Media**: upload JPG/PNG/WebP photos (transparent PNGs are kept
+  transparent). Each upload is automatically resized for phones and
+  computers. Fill in the Arabic and English description (alt text).
+- A photo that is used by a product shows **In use** and cannot be deleted.
+  Deleting an unused photo also removes all its resized copies.
+- Colour versions: each colour can have its own photos; the gallery switches
+  with the colour. Details: `docs/phase-6-product-editor.md`.
+
+## 3. Inventory and pricing
+
+- Prices are entered in KWD with 3 decimals (e.g. `29.000`). The server always
+  recalculates prices; what the browser shows is never trusted.
+- Stock is per product/colour/size in the product editor. Low-stock alerts use
+  the threshold in Admin → Settings (default 5).
+- Bundle and offer stock is limited by the stock of the items inside them.
+
+## 4. Orders
+
+- Admin → **Orders**: every order with status, payment, customer, address and
+  email history. Move orders through *processing → ready → out for delivery →
+  delivered*, or cancel.
+- **Checkout is currently closed.** Cash on delivery and online payment are
+  both **off** (Admin → Settings → Commerce). Do not turn them on until the
+  launch checklist below is complete and you have approved it.
+- Online payment (Tap) is only marked *paid* after the server re-checks the
+  charge with Tap and the amount and currency match the order exactly.
+
+## 5. Offers
+
+Admin → **Offers**: bundles and free-fragrance offers with their own price,
+dates and photos. Details: `docs/phase-7-offers-bundles.md`.
+
+## 6. Policies
+
+- Admin → **Policies** (owner only). Published: *Privacy and terms*,
+  *Returns and exchanges*, *Delivery and shipping* — the official Arabic text
+  from the signed company document. The **Arabic is authoritative**.
+- The English translations carry a note that they are pending your approval.
+  Read them, edit if needed, delete the note and click **Publish**.
+- Refunds, Warranty and a separate Terms policy are not published; their pages
+  show "not found" and `/terms` opens the combined privacy and terms page.
+- Points in the policy text for you to decide (the text was **not** changed):
+  company name differs from the letterhead (رنا سنت لحلول التعطير الذكية vs
+  رنا سينت للعطور والبخور); 3-day return window and bank-only refunds; the
+  24-hour delivery promise; the address/courier clause appears in two policies.
+
+## 7. Email notifications
+
+- You receive an email for every confirmed order (cash on delivery: at once;
+  online: only after verified payment). Never duplicates, never for failed
+  payments.
+- Admin → Settings → **Email notifications**: main address, up to 5 more,
+  language, on/off, **Send test email**, delivery status, retry.
+- Full owner guide (Arabic/English): `docs/email-notifications-owner-guide.md`.
+  Technical: `docs/phase-10-email-notifications.md`.
+- **Not active yet:** needs the business's own Resend account and domain
+  (checklist below). Until then order emails wait safely in the queue.
+
+## 8. Hosting, subscriptions and monthly costs
+
+| Service | What it does | Plan now | Cost |
+| --- | --- | --- | --- |
+| Vercel | Hosts the website | Hobby (free) | $0 — see note |
+| Supabase | Database, logins, photo storage | Free | $0 |
+| Resend | Sends order emails | Free (once created) | $0 — 3,000 emails/month, 100/day, 1 domain |
+| GitHub | Source code | Free | $0 |
+| Domain name | e.g. ranascent.com / .com.kw | Not bought | yearly fee at the registrar (typically ~$10–20/yr for .com; .kw domains cost more) |
+| Tap Payments | KNET / cards / Apple Pay | Not contracted | per-transaction fees under your Tap contract |
+
+Notes (prices as published by each provider; recheck before buying):
+
+- **Vercel Hobby is for personal, non-commercial use** under Vercel's terms.
+  A selling store should move to **Vercel Pro ($20/month per member)** before
+  taking orders. This is the only recurring cost required for a compliant
+  launch. Not upgraded — needs your approval.
+- **Supabase Free pauses a project after about 7 days with no activity** and
+  has no daily backups (500 MB database, 1 GB file storage). A live store with
+  regular visitors stays active. Pro is $25/month if you later want backups
+  and no pausing. Not upgraded.
+- **Resend Free** is enough for owner order emails (100/day). Pro is $20/month.
+
+## 9. Account ownership (make sure the business owns everything)
+
+| Account | Current owner | Action |
+| --- | --- | --- |
+| Supabase organisation "Rana Scent" | organisation exists | Add the business email as **Owner**, enable 2FA |
+| Vercel project `rana_scent` | team "ahmed-alzabadia-s-projects" (a personal account) | Transfer the project to a team owned by the business email, or add the business as owner |
+| GitHub repository `iamakz47/Rana_scent` | personal account `iamakz47` | Transfer to a business GitHub account/organisation (Settings → Transfer) |
+| Resend | not created | Create with the business email, enable 2FA |
+| Domain registrar | not bought | Buy in the business's name, enable auto-renew and registrar lock |
+| Tap Payments | not created | Merchant account in the company's name (commercial licence needed) |
+
+Use a shared business mailbox (e.g. `admin@<domain>`) for all accounts and
+keep 2FA recovery codes in a safe place.
+
+## 10. Domain renewal
+
+- Turn on **auto-renew** at the registrar and keep a valid card on file.
+- If the domain expires, the website, order emails (Resend) and payment
+  return pages all stop working.
+- Calendar reminder: 30 days before the expiry date.
+
+## 11. Basic troubleshooting
+
+| Problem | What to do |
+| --- | --- |
+| Site shows old content after an edit | Pages refresh within about an hour; re-publishing the item refreshes it at once |
+| Product not visible | Is it **Published**, with a price and stock, and is its category published? |
+| Photo won't delete | It is **In use**: remove it from the product/offer first |
+| Red email banner in admin | Open Email notifications, read the reason; orders are never affected |
+| Site down / "project paused" | Supabase dashboard → project → **Restore** (free plan pause) |
+| Can't sign in to admin | Use "forgot password"; if the owner is locked out, see section 1 |
+| Payment marked unpaid but customer paid | Do not mark it paid by hand; the daily reconcile job re-checks Tap; contact the developer with the order number |
+
+## 12. Demo catalogue cleanup (when real products are ready)
+
+The current 33 demo products, offers and photos stay published until you
+provide the official names, prices, specifications and stock. Then:
+
+1. Send the official list (name AR/EN, price, specs, colours, stock) per product.
+2. For each real product, **edit the matching demo product** (keeps its
+   photos and gallery) or create a new one and pick existing photos from the
+   Media library. Do not re-upload photos that are already there.
+3. Set every demo product and offer that is not real to **Archived** (not
+   deleted), check the shop, then wait a week.
+4. In Media, photos showing **Unused** that are not real product photos can
+   then be deleted (their resized copies go with them). Real photographs must
+   be kept even if unused.
+5. Delete archived demo products only after step 4, if at all.
+
+## 13. Launch checklist (everything still needed from the business)
+
+Tick in order. Nothing here requires a developer except where marked.
+
+**A. Decisions and information**
+- [ ] Approve the English policy translations (Admin → Policies).
+- [ ] Confirm the company name and policy points in section 6.
+- [ ] Official product list: names, prices, specs, colours, stock.
+- [ ] Store contact email, phone and WhatsApp (Admin → Settings; currently empty).
+- [ ] Owner notification email address (Admin → Settings → Email notifications; currently empty).
+- [ ] Approve Vercel Pro ($20/month) for commercial use, or accept the Hobby-plan risk.
+
+**B. Domain** (buy in the business's name; no purchase has been made)
+- [ ] Register the domain, enable auto-renew and lock.
+- [ ] Vercel → Project → Settings → Domains → add `<domain>` and `www.<domain>`;
+      create the A/CNAME records **exactly as Vercel shows** at the registrar.
+- [ ] Vercel → Environment Variables (Production): `NEXT_PUBLIC_SITE_URL=https://<domain>`, then redeploy.
+      Tap payment return and webhook URLs follow this value automatically.
+- [ ] Supabase → Authentication → URL Configuration: Site URL `https://<domain>`;
+      add `https://<domain>/**` to Redirect URLs (keep the vercel.app entry until the switch is verified).
+- [ ] Developer: update the scheduler URL in Supabase Vault (`email_worker_url`) to
+      `https://<domain>/api/notifications/worker`.
+
+**C. Resend (free plan)**
+- [ ] Create the account with the business email; enable 2FA.
+- [ ] Domains → add `send.<domain>`; add the DKIM, SPF (MX + TXT) records it shows;
+      add `_dmarc.<domain>` TXT `v=DMARC1; p=none;`. Wait for **Verified**.
+- [ ] API key with **Sending access** for that domain → Vercel variable `RESEND_API_KEY`.
+- [ ] Vercel variable `EMAIL_FROM` = `Rana Scent <orders@send.<domain>>`.
+- [ ] Webhooks → `https://<domain>/api/webhooks/resend`, events: sent, delivered,
+      delivery_delayed, bounced, complained, suppressed, failed → signing secret
+      into Vercel variable `RESEND_WEBHOOK_SECRET`. Redeploy.
+- [ ] Admin → Settings → Email notifications → **Send test email** → confirm it
+      arrives and shows **Delivered**. Only then is email considered working.
+- Already done: database migrations, scheduler secrets in Vault and the
+  per-minute scheduler (Supabase Cron) are live.
+
+**D. Tap Payments**
+- [ ] Merchant account in the company's name (commercial licence, bank account).
+- [ ] Sandbox: Vercel variables `PAYMENTS_PROVIDER=tap`, `TAP_SECRET_KEY=sk_test_…`
+      on **Preview** only → developer runs one sandbox payment on a preview deployment.
+- [ ] Live (only after your written approval): `TAP_SECRET_KEY=sk_live_…` and
+      `TAP_LIVE_ENABLED=true` on Production, then switch on online payment in
+      Admin → Settings. Cash on delivery is a separate switch there.
+
+**E. Ownership**
+- [ ] Complete the transfers in section 9.
