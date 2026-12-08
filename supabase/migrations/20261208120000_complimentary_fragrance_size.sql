@@ -73,7 +73,8 @@ drop function if exists private.fragrance_is_eligible(uuid);
 -- refill, with the sizes it is actually eligible at right now. A diffuser's
 -- product page / cart / offer line filters this catalogue down to its own
 -- configured size; a size with nothing in stock at it is simply excluded.
-create or replace function public.list_free_fragrances()
+drop function if exists public.list_free_fragrances();
+create function public.list_free_fragrances()
 returns table (id uuid, slug text, name_ar text, name_en text, sizes_ml smallint[])
 language sql
 stable
