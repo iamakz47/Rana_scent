@@ -51,7 +51,7 @@ async function seedOffer(db: SupabaseClient): Promise<Seeded> {
   if (refillError) throw refillError;
   const { data: refillVariant, error: refillVariantError } = await db
     .from("product_variants")
-    .insert({ product_id: refill.id, sku: "RS-E2E-OFFER-REFILL", label_ar: "علبة", label_en: "Bottle", price_fils: 6000 })
+    .insert({ product_id: refill.id, sku: "RS-E2E-OFFER-REFILL", label_ar: "علبة", label_en: "Bottle", price_fils: 6000, size_ml: 170 })
     .select("id")
     .single();
   if (refillVariantError) throw refillVariantError;
@@ -69,6 +69,7 @@ async function seedOffer(db: SupabaseClient): Promise<Seeded> {
       name_ar: "فواح اختبار العروض",
       name_en: "E2E Offer Diffuser",
       free_fragrances: 1,
+      free_fragrance_size_ml: 170,
     })
     .select("id")
     .single();

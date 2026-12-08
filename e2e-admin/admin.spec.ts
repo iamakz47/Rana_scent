@@ -75,6 +75,7 @@ test.describe("catalog management", () => {
     await page.getByLabel("SKU", { exact: true }).fill(`RS-E2E-${unique().toUpperCase()}`);
     await page.getByLabel("Price (KWD)", { exact: true }).fill("24.750");
     await page.getByLabel("Number of free fragrances").selectOption("1");
+    await page.getByLabel("Free fragrance bottle size").selectOption("170");
     // Editors can't publish: they only get "Save as draft".
     await expect(page.getByRole("button", { name: "Save and publish" })).toHaveCount(0);
     await page.getByRole("button", { name: "Save as draft" }).click();

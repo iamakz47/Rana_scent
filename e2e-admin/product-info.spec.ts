@@ -26,7 +26,10 @@ async function makeProduct(type: "diffuser" | "refill", nameEn: string, nameAr: 
   if (error) throw error;
   const { data: variant } = await service
     .from("product_variants")
-    .insert({ product_id: product.id, sku: `RS-${slug.toUpperCase()}`, label_ar: "قياسي", label_en: "Standard", price_fils: price })
+    .insert({
+      product_id: product.id, sku: `RS-${slug.toUpperCase()}`, label_ar: "قياسي", label_en: "Standard", price_fils: price,
+      ...(type === "refill" ? { size_ml: 170 } : {}),
+    })
     .select("id")
     .single();
   await service.from("inventory").update({ on_hand: 200 }).eq("variant_id", variant!.id);
@@ -67,6 +70,7 @@ test.beforeAll(async ({ request }) => {
   await makeProduct("refill", `Royal Oud ${tag}`, `عود ملكي ${tag}`, 4000);
   two = await makeProduct("diffuser", `Plug Two ${tag}`, `بلج تو ${tag}`, 25000, {
     free_fragrances: 2,
+    free_fragrance_size_ml: 170,
     specs_confirmed: true,
     device_specs: {
       coverage_m2: 1000,
@@ -76,7 +80,7 @@ test.beforeAll(async ({ request }) => {
     },
     info_sections: { operation: { ar: "اضغط زر التشغيل مرة واحدة.", en: "Press the power button once." } },
   });
-  one = await makeProduct("diffuser", `Plug One ${tag}`, `بلج ون ${tag}`, 18000, { free_fragrances: 1 });
+  one = await makeProduct("diffuser", `Plug One ${tag}`, `بلج ون ${tag}`, 18000, { free_fragrances: 1, free_fragrance_size_ml: 170 });
   const res = await request.post("/api/revalidate", { headers: { Authorization: `Bearer ${CRON_SECRET}` } });
   expect(res.status()).toBe(200);
 });
