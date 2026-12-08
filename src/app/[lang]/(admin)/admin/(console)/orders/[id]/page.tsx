@@ -20,6 +20,7 @@ import {
 import { cancellableStatuses, orderStatusTone, staffNextStatuses } from "@/features/admin/orders/transitions";
 import { AdminPageHeader, Badge, Panel } from "@/features/admin/ui/primitives";
 import { canRetryEmail, emailProblemText, emailStatusTone } from "@/features/notifications/admin-view";
+import { formatMl } from "@/features/catalog/product-details";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getAdminDictionary();
@@ -135,6 +136,7 @@ export default async function OrderDetailPage({ params }: PageProps<"/[lang]/adm
                       {item.order_item_fragrances.length ? (
                         <span className="mt-1 block rounded-lg bg-[#fbf1cf] px-2 py-1 text-[0.75rem] text-[#4a3b12]" data-testid="admin-fragrances">
                           {t.p5.freeFragrances}
+                          {item.order_item_fragrances[0]?.size_ml ? ` (${formatMl(item.order_item_fragrances[0].size_ml, locale)})` : ""}
                           {[...new Set(item.order_item_fragrances.map((f) => f.device_no))]
                             .sort((a, b) => a - b)
                             .map((device) => (
@@ -170,7 +172,11 @@ export default async function OrderDetailPage({ params }: PageProps<"/[lang]/adm
                                   ? ` — ${comp.order_item_component_fragrances
                                       .sort((a, b) => a.device_no - b.device_no || a.slot - b.slot)
                                       .map((f) => (locale === "ar" ? f.name_ar : f.name_en))
-                                      .join(locale === "ar" ? "، " : ", ")}`
+                                      .join(locale === "ar" ? "، " : ", ")}${
+                                      comp.order_item_component_fragrances[0]?.size_ml
+                                        ? ` (${formatMl(comp.order_item_component_fragrances[0].size_ml, locale)})`
+                                        : ""
+                                    }`
                                   : ""}
                               </span>
                             </span>
@@ -408,7 +414,7 @@ export default async function OrderDetailPage({ params }: PageProps<"/[lang]/adm
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 
-type Fragrance = { device_no: number; slot: number; name_ar: string; name_en: string };
+type Fragrance = { device_no: number; slot: number; name_ar: string; name_en: string; size_ml: number | null };
 
 // Free-fragrance choices live in a table added by the Phase 5 migration.
 // Until it is applied, load the order without them rather than failing.
@@ -418,7 +424,7 @@ type Fragrance = { device_no: number; slot: number; name_ar: string; name_en: st
 async function loadOrder(supabase: Db, id: string) {
   const full = await supabase
     .from("orders")
-    .select("*, order_items(*, order_item_fragrances(device_no, slot, name_ar, name_en)), payments(*)")
+    .select("*, order_items(*, order_item_fragrances(device_no, slot, name_ar, name_en, size_ml)), payments(*)")
     .eq("id", id)
     .maybeSingle();
 
@@ -445,7 +451,7 @@ async function loadOrder(supabase: Db, id: string) {
   const components = itemIds.length
     ? await supabase
         .from("order_item_components")
-        .select("*, order_item_component_fragrances(device_no, slot, name_ar, name_en)")
+        .select("*, order_item_component_fragrances(device_no, slot, name_ar, name_en, size_ml)")
         .in("order_item_id", itemIds)
         .order("position")
     : { data: [] };

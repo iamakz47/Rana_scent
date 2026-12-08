@@ -20,7 +20,9 @@ function isAllowedImage(value: string): boolean {
   return /^[a-z]+\/[0-9a-f-]{36}\.(jpg|png|webp|avif)$/.test(value.slice(mediaPrefix.length));
 }
 
-const fragranceChoices = z.array(z.object({ id: z.string().min(1).max(64), name: localized })).max(2);
+const fragranceChoices = z
+  .array(z.object({ id: z.string().min(1).max(64), name: localized, sizeMl: z.number().int().positive().optional() }))
+  .max(2);
 
 // An offer added to cart as one bundle: the line's own variantId/price are
 // the owner's flat offer price; this carries the real included products so
@@ -33,6 +35,9 @@ const bundleComponentSchema = z.object({
   variantLabel: localized,
   colorHex: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),
   fragrances: fragranceChoices.optional(),
+  // The included product's configured complimentary-fragrance bottle size,
+  // for display next to its fragrance choices.
+  freeFragranceSizeMl: z.number().int().positive().optional(),
   // Display only: how many of this product one bundle includes (the offer's
   // own OfferItem.quantity at the time it was added), so the cart can show
   // "x N" per component. Optional and additive: checkout maps named fields
@@ -56,6 +61,9 @@ const cartLineSchema = z.object({
   // Free fragrance choices for EACH device on this line (a preference the
   // courier confirms). Names are a display snapshot; the server re-checks ids.
   fragrances: fragranceChoices.optional(),
+  // This product's configured complimentary-fragrance bottle size, for
+  // display next to its fragrance choices.
+  freeFragranceSizeMl: z.number().int().positive().optional(),
   quantity: z.number().int().min(1).max(20),
   bundle: z
     .object({

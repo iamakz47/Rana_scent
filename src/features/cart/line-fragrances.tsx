@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useI18n } from "@/i18n/client";
 import { FreeFragrancePicker } from "@/features/catalog/components/free-fragrance-picker";
-import type { FreeFragrance } from "@/features/catalog/queries";
+import { formatMl } from "@/features/catalog/product-details";
+import { fragrancesForSize, type FreeFragrance } from "@/features/catalog/types";
 import { setLineFragrances, type CartLine } from "./store";
 
 // Shows a line's free fragrances (they apply to each device on the line)
@@ -23,21 +24,22 @@ export function LineFragrances({
   const [draft, setDraft] = useState<string[]>(line.fragrances?.map((f) => f.id) ?? []);
   if (!line.fragrances?.length) return null;
   const count = line.fragrances.length as 1 | 2;
+  const sized = fragrances ? fragrancesForSize(fragrances, line.freeFragranceSizeMl) : undefined;
 
-  if (editing && fragrances) {
+  if (editing && sized) {
     return (
       <div className="mt-3 space-y-3">
-        <FreeFragrancePicker count={count} fragrances={fragrances} value={draft} onChange={setDraft} compact />
+        <FreeFragrancePicker count={count} fragrances={sized} value={draft} onChange={setDraft} compact />
         <div className="flex gap-3">
           <button
             type="button"
-            disabled={draft.filter((id) => fragrances.some((f) => f.id === id)).length < count}
+            disabled={draft.filter((id) => sized.some((f) => f.id === id)).length < count}
             onClick={() => {
               setLineFragrances(
                 lineId,
                 draft.map((id) => {
-                  const f = fragrances.find((item) => item.id === id)!;
-                  return { id: f.id, name: f.name };
+                  const f = sized.find((item) => item.id === id)!;
+                  return { id: f.id, name: f.name, sizeMl: line.freeFragranceSizeMl };
                 }),
               );
               setEditing(false);
@@ -54,11 +56,12 @@ export function LineFragrances({
     );
   }
 
-  const unavailable = fragrances ? line.fragrances.some((f) => !fragrances.some((item) => item.id === f.id)) : false;
+  const unavailable = sized ? line.fragrances.some((f) => !sized.some((item) => item.id === f.id)) : false;
   return (
     <div className="mt-2 text-step--1">
       <p className="text-ink-soft">
         {p.freeFragrances} <span className="text-gold-deep">({p.freeLabel})</span>
+        {line.freeFragranceSizeMl ? <span> · {formatMl(line.freeFragranceSizeMl, locale)}</span> : null}
         {line.quantity > 1 ? <span> · × {line.quantity}</span> : null}
       </p>
       <ol className="mt-1 list-decimal ps-5 text-ink" data-testid="line-fragrances">
@@ -67,7 +70,7 @@ export function LineFragrances({
         ))}
       </ol>
       {unavailable ? <p className="mt-1 text-[#86352b]">{dict.checkout.errors.fragrance_unavailable}</p> : null}
-      {fragrances ? (
+      {sized ? (
         <button
           type="button"
           onClick={() => {

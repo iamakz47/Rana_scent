@@ -48,6 +48,14 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: "#f8f5ef",
+  // Opts the storefront out of Android/Chrome/Samsung Internet's automatic
+  // dark-theme repainting, which otherwise recolours the beige design dark
+  // brown regardless of the page's own CSS. "only light" is the strict form:
+  // browsers that respect it never darken this page, light or dark system
+  // theme. The intentional dark sections (footer, announcement bar, some
+  // hero slides via .theme-dark) are unaffected — they're painted by this
+  // site's own CSS, not by the browser's automatic dark mode.
+  colorScheme: "only light",
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {

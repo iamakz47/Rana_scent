@@ -16,18 +16,6 @@ type Card = {
   offers?: boolean;
 };
 
-const arch = (
-  <svg
-    aria-hidden
-    viewBox="0 0 400 500"
-    className="absolute inset-x-[12%] bottom-0 h-[88%] w-[76%] text-sand"
-    fill="none"
-    preserveAspectRatio="none"
-  >
-    <path d="M0 500 V200 a200 200 0 0 1 400 0 V500" fill="currentColor" fillOpacity="0.6" />
-  </svg>
-);
-
 const zoom =
   "h-full w-full transition-transform duration-700 ease-[var(--ease-out-expo)] group-hover/cat:-translate-y-1.5 group-hover/cat:scale-[1.04] motion-reduce:transform-none";
 
@@ -59,7 +47,6 @@ export function CategoryShowcase({
           alt=""
           pendingLabel={dict.common.photoComingSoon}
           sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 72vw"
-          backdrop={arch}
           className={zoom}
         />
       ),
@@ -71,7 +58,7 @@ export function CategoryShowcase({
       body: dict.home.offersCardBody,
       offers: true,
       visual: offerImage ? (
-        <ProductVisual src={offerImage.src} variants={offerImage.variants} alt="" pendingLabel={dict.common.photoComingSoon} sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 72vw" backdrop={arch} className={zoom} />
+        <ProductVisual src={offerImage.src} variants={offerImage.variants} alt="" pendingLabel={dict.common.photoComingSoon} sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 72vw" className={zoom} />
       ) : (
         // No offer photo yet: a gold panel with a simple gift-bundle motif.
         <div className={cn(zoom, "relative grid place-items-center bg-[radial-gradient(120%_90%_at_50%_0%,color-mix(in_oklab,var(--color-gold)_55%,transparent),transparent_70%)]")}>

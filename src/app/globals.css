@@ -85,7 +85,13 @@
 
 html {
   background: var(--color-canvas);
-  color-scheme: light;
+  /* "only" tells a browser that supports it (Android/Chrome/Samsung
+     Internet's forced dark theme included) never to repaint this page for
+     dark mode, so the beige design and photos never get auto-darkened.
+     .theme-dark's own `color-scheme: dark` for its intentional dark
+     sections (footer, announcement bar, some hero slides) still applies
+     there, since a more specific color-scheme on a descendant wins. */
+  color-scheme: light only;
   -webkit-text-size-adjust: 100%;
   text-rendering: optimizeLegibility;
 }

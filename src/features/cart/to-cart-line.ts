@@ -11,6 +11,7 @@ export function toCartLine(product: Product, variant: ProductVariant): Omit<Cart
     // The photo of the chosen colour, so the cart shows the right device.
     image: variantImages(product, variant)[0]?.src,
     ...(variant.colorHex ? { colorHex: variant.colorHex } : {}),
+    ...(product.freeFragranceSizeMl ? { freeFragranceSizeMl: product.freeFragranceSizeMl } : {}),
     scentFamily: product.scentFamily,
   };
 }

@@ -12,6 +12,7 @@ import { format } from "@/i18n/format";
 import { formatKWD } from "@/lib/money";
 import { cn } from "@/lib/cn";
 import { lineKey, syncCartPrices, useCartLines } from "@/features/cart/store";
+import { formatMl } from "@/features/catalog/product-details";
 import { placeOrder, quoteCheckout, type CheckoutState, type Quote } from "./actions";
 import { governorates, normalizeKuwaitPhone } from "./schema";
 
@@ -294,6 +295,7 @@ export function CheckoutForm({
                   <p className="text-step--1 text-ink-soft" data-testid="summary-fragrances">
                     {dict.product.freeFragrances}: {line.fragrances.map((f) => f.name[locale]).join(locale === "ar" ? "، " : ", ")}{" "}
                     <span className="text-gold-deep">({dict.product.freeLabel})</span>
+                    {line.freeFragranceSizeMl ? <span> · {formatMl(line.freeFragranceSizeMl, locale)}</span> : null}
                   </p>
                 ) : null}
                 {shortStock.has(line.variantId) ? <p className="text-step--1 text-[#86352b]">{t.errors.out_of_stock}</p> : null}

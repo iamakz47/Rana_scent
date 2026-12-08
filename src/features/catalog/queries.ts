@@ -1,10 +1,13 @@
 import { filterProducts, type CatalogFilter } from "./filters";
 import { loadCatalog } from "./source";
-import type { Localized } from "@/i18n/config";
-import type { Category, Product, ScentFamily } from "./types";
+import { fragrancesForSize, type Category, type FreeFragrance, type Product } from "./types";
 
 export { catalogFilterSchema, filterProducts, parseCatalogFilter, sortOptions } from "./filters";
 export type { CatalogFilter, SortOption } from "./filters";
+// Re-exported for existing server-side callers; client components should
+// import these directly from ./types instead (see the comment there).
+export { fragrancesForSize };
+export type { FreeFragrance };
 
 // Catalog read API. The source (Phase 1 sample data or published Supabase
 // rows) is chosen in ./source; these signatures stay the same either way.
@@ -43,15 +46,20 @@ export async function listHomeCategories(): Promise<Category[]> {
   return (await listCategories()).filter((category) => category.showOnHome);
 }
 
-export type FreeFragrance = { id: string; slug: string; name: Localized; family?: ScentFamily };
-
 // Fragrances a customer can choose for free with a diffuser: refills that are
-// published, eligible and in stock. The server re-checks every choice.
+// published, eligible and in stock, with the sizes they're eligible at right
+// now. The server re-checks every choice.
 export async function listFreeFragrances(): Promise<FreeFragrance[]> {
   const { products } = await loadCatalog();
   return products
-    .filter((p) => p.type === "refill" && p.freeFragranceEligible !== false && p.variants.some((v) => v.stock > 0))
-    .map((p) => ({ id: p.id, slug: p.slug, name: p.name, family: p.scentFamily }));
+    .filter((p) => p.type === "refill" && p.freeFragranceEligible !== false && p.variants.some((v) => v.stock > 0 && v.sizeMl))
+    .map((p) => ({
+      id: p.id,
+      slug: p.slug,
+      name: p.name,
+      family: p.scentFamily,
+      sizes: [...new Set(p.variants.filter((v) => v.stock > 0 && v.sizeMl).map((v) => v.sizeMl!))],
+    }));
 }
 
 export async function getCategory(slug: string): Promise<Category | undefined> {

@@ -32,6 +32,8 @@ export type OfferItem = {
   defaultVariant: OfferItemChoice;
   // Diffusers: free fragrance cartridges included per device (1 or 2).
   freeFragrances?: 1 | 2;
+  // Diffusers: the configured bottle size (ml) of those free fragrances.
+  freeFragranceSizeMl?: 170 | 500;
 };
 
 export type Offer = {

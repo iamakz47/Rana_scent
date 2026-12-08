@@ -4,7 +4,8 @@ import { AnimatePresence, m } from "motion/react";
 import { ProductVisual } from "@/components/brand/product-visual";
 import { Swatch } from "@/features/catalog/components/color-selection";
 import { FreeFragrancePicker } from "@/features/catalog/components/free-fragrance-picker";
-import type { FreeFragrance } from "@/features/catalog/queries";
+import { formatMl } from "@/features/catalog/product-details";
+import type { FreeFragrance } from "@/features/catalog/types";
 import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/cn";
 import type { OfferItem, OfferItemChoice } from "../types";
@@ -125,6 +126,7 @@ export function OfferItemSelector({
           <div data-testid={`offer-item-fragrances-${item.productSlug}`}>
             <p className="mb-2 text-step--1 font-medium text-gold-deep">
               {item.freeFragrances === 1 ? dict.product.freeFragrancesOne : dict.product.freeFragrancesTwo}
+              {item.freeFragranceSizeMl ? ` (${formatMl(item.freeFragranceSizeMl, locale)})` : ""}
             </p>
             <FreeFragrancePicker
               count={item.freeFragrances}

@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { ResponsiveImage } from "@/components/brand/responsive-image";
 import type { ImageVariant } from "@/features/media/url";
 import { cn } from "@/lib/cn";
@@ -14,22 +13,20 @@ type Props = {
   pendingLabel: string;
   priority?: boolean;
   className?: string;
-  // Drawn behind the photo inside the same blend layer (e.g. an arch).
-  backdrop?: ReactNode;
 };
 
 // Real product photography only. There are no drawn stand-ins: without a
-// photo this renders a plain panel that says the photo is coming.
+// photo this renders a plain panel that says the photo is coming. A clean,
+// unadorned container — no decorative shape is drawn behind the photo.
 //
 // Photos are studio shots on white. `mix-blend-multiply` lets the white fall
 // away into the warm stage colour behind it. The wrapper paints that stage
 // colour itself (bg-beige by default, override via className) so the blend
 // still works when a hover transform creates a new stacking context.
-export function ProductVisual({ src, variants, alt, sizes, pendingLabel, priority, className, backdrop }: Props) {
+export function ProductVisual({ src, variants, alt, sizes, pendingLabel, priority, className }: Props) {
   if (src) {
     return (
       <div className={cn("relative overflow-hidden bg-beige", className)}>
-        {backdrop}
         <ResponsiveImage
           src={src}
           variants={variants}

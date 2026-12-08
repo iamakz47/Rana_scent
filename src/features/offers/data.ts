@@ -103,6 +103,7 @@ async function buildOffers(): Promise<Offer[]> {
         choices: lockedVariant ? [] : item.variants.map((v) => toChoice(item, v)),
         defaultVariant: toChoice(item, unit),
         freeFragrances: item.freeFragrances,
+        freeFragranceSizeMl: item.freeFragranceSizeMl,
       });
     }
     if (incomplete || items.length === 0) continue;
