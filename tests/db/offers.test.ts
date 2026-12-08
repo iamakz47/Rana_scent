@@ -37,7 +37,10 @@ async function makeProduct(type: "diffuser" | "refill" | "accessory", price: num
   if (error) throw error;
   const { data: variant } = await service
     .from("product_variants")
-    .insert({ product_id: product.id, sku: `RS-OF-${tag()}`, label_ar: "قياسي", label_en: "Standard", price_fils: price })
+    .insert({
+      product_id: product.id, sku: `RS-OF-${tag()}`, label_ar: "قياسي", label_en: "Standard", price_fils: price,
+      ...(type === "refill" ? { size_ml: 170 } : {}),
+    })
     .select("id")
     .single();
   await service.from("inventory").update({ on_hand: onHand }).eq("variant_id", variant!.id);
@@ -264,7 +267,7 @@ describe("checkout with an offer in the cart", () => {
   });
 
   it("validates free-fragrance choices of an included diffuser", async () => {
-    const diffuser = await makeProduct("diffuser", 25000, 5, { free_fragrances: 1 });
+    const diffuser = await makeProduct("diffuser", 25000, 5, { free_fragrances: 1, free_fragrance_size_ml: 170 });
     const musk = await makeProduct("refill", 4000, 10);
     const { data: offerId } = await saveOffer(manager, [{ item_product_id: diffuser.product, quantity: 1 }], 20000);
     await manager.client.from("products").update({ status: "published" }).eq("id", offerId);
