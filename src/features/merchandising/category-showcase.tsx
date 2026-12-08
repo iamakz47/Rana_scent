@@ -20,8 +20,9 @@ const zoom =
   "h-full w-full transition-transform duration-700 ease-[var(--ease-out-expo)] group-hover/cat:-translate-y-1.5 group-hover/cat:scale-[1.04] motion-reduce:transform-none";
 
 // Quick-access categories directly under the hero, plus Offers & Bundles as
-// a fourth card. Desktop: a balanced four-card grid. Phones: a horizontal
-// carousel that snaps card by card. Each card is one link.
+// a fourth card: a compact grid everywhere, so all four are visible without
+// horizontal scrolling (2x2 on phones, four in a row from tablet up). Each
+// card is one link.
 export function CategoryShowcase({
   categories,
   locale,
@@ -80,13 +81,13 @@ export function CategoryShowcase({
         </h2>
 
         <ul
-          className="scrollbar-none -mx-4 mt-8 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-2 sm:mx-0 sm:mt-10 sm:grid sm:snap-none sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4 lg:gap-5"
+          className="mt-8 grid grid-cols-2 gap-3 sm:mt-10 sm:gap-4 lg:grid-cols-4 lg:gap-5"
           data-testid="home-categories"
         >
           {cards.map((card, index) => (
             <li
               key={card.key}
-              className="reveal w-[72vw] max-w-[19rem] shrink-0 snap-start sm:w-auto sm:max-w-none"
+              className="reveal"
               style={{ animationDelay: `${index * 60}ms` }}
             >
               <Link
