@@ -2,11 +2,9 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, m } from "motion/react";
 import { ProductVisual } from "@/components/brand/product-visual";
 import { GOLD_HEX, scentHex } from "@/components/brand/scent-colors";
-import { ButtonLink } from "@/components/ui/button";
-import { ChevronIcon } from "@/components/ui/icons";
+import { ChevronIcon, PauseIcon, PlayIcon } from "@/components/ui/icons";
 import { formatMl } from "@/features/catalog/product-details";
 import type { Product } from "@/features/catalog/types";
 import { useI18n } from "@/i18n/client";
@@ -24,20 +22,71 @@ type Refill = Pick<Product, "id" | "slug" | "name" | "tagline" | "scentFamily" |
 
 const noteKeys = ["top", "heart", "base"] as const;
 
+const AUTOPLAY_MS = 1500;
+
 // A light, boutique-style carousel. Every card already shows its name,
-// price, family and notes — nothing is locked behind hover — while hovering
-// (mouse only) or scrolling updates the larger "selected fragrance" panel
-// above the shelf. Desktop gets arrow controls; touch gets native swipe and
-// scroll-snap, with a dot trail below the shelf.
+// price, family and notes — nothing is locked behind hover or a separate
+// panel. Desktop gets arrow controls; touch gets native swipe and
+// scroll-snap (scroll-snap-stop: always, so one swipe lands on exactly one
+// card; spacing is margin, not flex gap, which some WebKit versions miscount
+// as snap-point geometry), with a dot trail below the shelf. A JS backstop
+// re-centres the nearest card once scrolling settles, since some WebKit
+// builds don't finish their own snap correction after a short, slow flick.
+// Autoplays every 1.5s, looping first↔last, with the same pause rules
+// (hover, focus, touch, off-screen, background tab, reduced motion) as the
+// homepage hero.
 export function ScentLibrary({ refills }: { refills: Refill[] }) {
   const { locale, dict } = useI18n();
   const [activeId, setActiveId] = useState(refills[0]?.id);
   const active = refills.find((refill) => refill.id === activeId) ?? refills[0];
-  const tint = active?.scentFamily ? scentHex[active.scentFamily] : GOLD_HEX;
 
+  const sectionRef = useRef<HTMLElement>(null);
   const trackRef = useRef<HTMLUListElement>(null);
   const itemRefs = useRef(new Map<string, HTMLLIElement>());
   const [edge, setEdge] = useState({ start: true, end: refills.length <= 1 });
+
+  const [userPaused, setUserPaused] = useState(false);
+  const [interacting, setInteracting] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const resumeTimer = useRef<number | undefined>(undefined);
+
+  const playing = refills.length > 1 && !reducedMotion && !userPaused && !interacting && !hidden;
+
+  // Reduced motion: no autoplay at all.
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReducedMotion(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+
+  // Pause while the tab is hidden or the carousel is scrolled out of view.
+  useEffect(() => {
+    const root = sectionRef.current;
+    if (!root) return;
+    let offscreen = false;
+    let tabHidden = document.hidden;
+    const sync = () => setHidden(offscreen || tabHidden);
+    const observer = new IntersectionObserver(([entry]) => {
+      offscreen = !entry.isIntersecting;
+      sync();
+    });
+    observer.observe(root);
+    const onVisibility = () => {
+      tabHidden = document.hidden;
+      sync();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, []);
+
+  useEffect(() => () => window.clearTimeout(resumeTimer.current), []);
 
   // Tracks the leading card that's substantially on-shelf (reading order, so
   // it works the same in RTL), so the active state follows free
@@ -47,18 +96,24 @@ export function ScentLibrary({ refills }: { refills: Refill[] }) {
     const track = trackRef.current;
     if (!track) return;
     let frame = 0;
+    let settle: number | undefined;
 
     const update = () => {
       const trackRect = track.getBoundingClientRect();
+      const trackCenter = trackRect.left + trackRect.width / 2;
       let bestId: string | undefined;
+      let nearestId: string | undefined;
+      let nearestOffset = Infinity;
       for (const refill of refills) {
         const el = itemRefs.current.get(refill.id);
         if (!el) continue;
         const rect = el.getBoundingClientRect();
         const visible = Math.min(rect.right, trackRect.right) - Math.max(rect.left, trackRect.left);
-        if (visible / rect.width >= 0.6) {
-          bestId = refill.id;
-          break;
+        if (!bestId && visible / rect.width >= 0.6) bestId = refill.id;
+        const offset = Math.abs(rect.left + rect.width / 2 - trackCenter);
+        if (offset < nearestOffset) {
+          nearestOffset = offset;
+          nearestId = refill.id;
         }
       }
       if (bestId) setActiveId(bestId);
@@ -66,24 +121,40 @@ export function ScentLibrary({ refills }: { refills: Refill[] }) {
         start: track.scrollLeft <= 1,
         end: track.scrollLeft + track.clientWidth >= track.scrollWidth - 1,
       });
+      return { nearestId, nearestOffset };
+    };
+
+    // Some WebKit builds don't finish the scroll-snap correction after a
+    // short, slow flick, leaving a card straddling two snap points. Once
+    // scrolling has fully settled, nudge it the rest of the way there if
+    // it isn't centred — unless a finger is still down, mid-gesture.
+    const settleCheck = () => {
+      if (touchStart.current) return;
+      const { nearestId, nearestOffset } = update();
+      if (nearestId && nearestOffset > 2) {
+        itemRefs.current.get(nearestId)?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+      }
     };
 
     const onScroll = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(update);
+      window.clearTimeout(settle);
+      settle = window.setTimeout(settleCheck, 150);
     };
     update();
     track.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
     return () => {
       cancelAnimationFrame(frame);
+      window.clearTimeout(settle);
       track.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
     };
   }, [refills]);
 
   const scrollToId = useCallback((id: string) => {
-    itemRefs.current.get(id)?.scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" });
+    itemRefs.current.get(id)?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
   }, []);
 
   const step = (direction: 1 | -1) => {
@@ -93,74 +164,54 @@ export function ScentLibrary({ refills }: { refills: Refill[] }) {
     scrollToId(ids[nextIndex]);
   };
 
+  // One timer per active card; it restarts whenever the active card or play
+  // state changes, and loops smoothly from the last card back to the first.
+  useEffect(() => {
+    if (!playing || !active) return;
+    const timer = window.setTimeout(() => {
+      const ids = refills.map((refill) => refill.id);
+      const currentIndex = Math.max(ids.indexOf(active.id), 0);
+      scrollToId(ids[(currentIndex + 1) % ids.length]);
+    }, AUTOPLAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [playing, active, refills, scrollToId]);
+
   if (!active) return null;
 
   return (
     <section
+      ref={sectionRef}
       id="scent-library"
       aria-labelledby="scent-library-title"
       className="relative isolate scroll-mt-24 overflow-hidden bg-gradient-to-b from-surface to-canvas py-24 lg:py-32"
     >
       <div className="container-page relative">
-        <div className="grid gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:items-end">
-          <div className="reveal">
-            <h2 id="scent-library-title" className="font-display text-step-5 leading-[1] text-ink">
-              {dict.home.libraryTitle}
-            </h2>
-            <p className="mt-5 max-w-md text-step-1 text-ink-soft">{dict.home.libraryBody}</p>
-          </div>
-
-          <div aria-live="polite" className="lg:justify-self-end lg:w-full lg:max-w-lg">
-            <AnimatePresence mode="wait">
-              <m.div
-                key={active.id}
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-                className="relative overflow-hidden rounded-[1.75rem] border border-ink/10 bg-surface p-7 shadow-[0_30px_70px_-45px_rgba(53,42,36,0.4)] sm:p-8"
-              >
-                <span
-                  aria-hidden
-                  className="pointer-events-none absolute -top-20 start-1/2 h-48 w-[120%] -translate-x-1/2 rounded-full blur-3xl rtl:translate-x-1/2"
-                  style={{ background: `color-mix(in oklab, ${tint} 20%, transparent)` }}
-                />
-                <div className="relative">
-                  {(active.scentFamily || active.sizeMl) && (
-                    <p className="flex items-center gap-2 text-step--1 font-medium text-ink-soft">
-                      {active.scentFamily && <span aria-hidden className="h-px w-8" style={{ background: tint }} />}
-                      {active.scentFamily && dict.families[active.scentFamily]}
-                      {active.scentFamily && active.sizeMl ? <span aria-hidden>·</span> : null}
-                      {active.sizeMl ? formatMl(active.sizeMl, locale) : null}
-                    </p>
-                  )}
-                  <p className="mt-3 font-display text-step-3 text-ink">{active.name[locale]}</p>
-                  <p className="mt-2 text-step-0 text-ink-soft">{active.tagline[locale]}</p>
-                  {active.notes && (
-                    <dl className="mt-6 grid grid-cols-3 gap-4 border-t border-ink/10 pt-5 text-step--1">
-                      {noteKeys.map((key) => (
-                        <div key={key}>
-                          <dt className="text-ink-soft">{dict.product[key]}</dt>
-                          <dd className="mt-1 text-ink">{active.notes![key][locale]}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  )}
-                  <ButtonLink
-                    href={localePath(locale, `/products/${active.slug}`)}
-                    size="lg"
-                    className="mt-7 w-full sm:w-auto"
-                  >
-                    {dict.home.libraryCta}
-                    <ChevronIcon size={16} className="rtl:rotate-180" />
-                  </ButtonLink>
-                </div>
-              </m.div>
-            </AnimatePresence>
-          </div>
+        <div className="reveal max-w-xl">
+          <h2 id="scent-library-title" className="font-display text-step-5 leading-[1] text-ink">
+            {dict.home.libraryTitle}
+          </h2>
+          <p className="mt-5 max-w-md text-step-1 text-ink-soft">{dict.home.libraryBody}</p>
         </div>
 
-        <div className="relative mt-14">
+        <div
+          className="relative mt-14"
+          onPointerEnter={(event) => event.pointerType === "mouse" && setInteracting(true)}
+          onPointerLeave={(event) => event.pointerType === "mouse" && setInteracting(false)}
+          onFocus={() => setInteracting(true)}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setInteracting(false);
+          }}
+          onTouchStart={(event) => {
+            window.clearTimeout(resumeTimer.current);
+            setInteracting(true);
+            touchStart.current = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+          }}
+          onTouchEnd={() => {
+            touchStart.current = null;
+            // Resume shortly after the finger lifts, giving the snap settle time.
+            resumeTimer.current = window.setTimeout(() => setInteracting(false), AUTOPLAY_MS);
+          }}
+        >
           {refills.length > 1 && (
             <>
               <NavButton
@@ -184,7 +235,7 @@ export function ScentLibrary({ refills }: { refills: Refill[] }) {
 
           <ul
             ref={trackRef}
-            className="scrollbar-none -mx-4 flex snap-x snap-mandatory gap-5 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0 lg:gap-6 lg:px-16 scroll-px-4 sm:scroll-px-0 lg:scroll-px-16"
+            className="scrollbar-none -mx-4 flex snap-x snap-mandatory overflow-x-auto px-[calc(50vw-min(39vw,12rem))] pb-2 scroll-px-[calc(50vw-min(39vw,12rem))] sm:mx-0 sm:px-[calc(50%-9rem)] sm:scroll-px-[calc(50%-9rem)] lg:px-[calc(50%-11.5rem)] lg:scroll-px-[calc(50%-11.5rem)]"
           >
             {refills.map((refill) => {
               const isActive = refill.id === active.id;
@@ -196,7 +247,7 @@ export function ScentLibrary({ refills }: { refills: Refill[] }) {
                     if (node) itemRefs.current.set(refill.id, node);
                     else itemRefs.current.delete(refill.id);
                   }}
-                  className="w-[78vw] max-w-sm shrink-0 snap-start sm:w-72 lg:w-[23rem]"
+                  className="me-5 w-[min(78vw,24rem)] shrink-0 snap-center [scroll-snap-stop:always] last:me-0 sm:w-72 lg:me-6 lg:w-[23rem] lg:last:me-0"
                 >
                   <Link
                     href={localePath(locale, `/products/${refill.slug}`)}
@@ -267,29 +318,45 @@ export function ScentLibrary({ refills }: { refills: Refill[] }) {
         </div>
 
         {refills.length > 1 && (
-          <div className="mt-7 flex justify-center gap-2 lg:hidden">
-            {refills.map((refill) => {
-              const isActive = refill.id === active.id;
-              const color = refill.scentFamily ? scentHex[refill.scentFamily] : GOLD_HEX;
-              return (
-                <button
-                  key={refill.id}
-                  type="button"
-                  onClick={() => scrollToId(refill.id)}
-                  aria-label={format(dict.home.libraryGoTo, { name: refill.name[locale] })}
-                  aria-current={isActive}
-                  className="grid h-8 w-6 place-items-center"
-                >
-                  <span
-                    className={cn(
-                      "block h-1.5 rounded-full transition-[width,background-color] duration-300 ease-[var(--ease-out-expo)]",
-                      isActive ? "w-6" : "w-1.5 bg-ink/15",
-                    )}
-                    style={{ background: isActive ? color : undefined }}
-                  />
-                </button>
-              );
-            })}
+          <div className="mt-7 flex items-center justify-center gap-3">
+            <div className="flex gap-2 lg:hidden">
+              {refills.map((refill) => {
+                const isActive = refill.id === active.id;
+                const color = refill.scentFamily ? scentHex[refill.scentFamily] : GOLD_HEX;
+                return (
+                  <button
+                    key={refill.id}
+                    type="button"
+                    onClick={() => scrollToId(refill.id)}
+                    aria-label={format(dict.home.libraryGoTo, { name: refill.name[locale] })}
+                    aria-current={isActive}
+                    className="grid h-8 w-6 place-items-center"
+                  >
+                    <span
+                      className={cn(
+                        "block h-1.5 rounded-full transition-[width,background-color] duration-300 ease-[var(--ease-out-expo)]",
+                        isActive ? "w-6" : "w-1.5 bg-ink/15",
+                      )}
+                      style={{ background: isActive ? color : undefined }}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+            {!reducedMotion && (
+              <button
+                type="button"
+                aria-label={userPaused ? dict.home.libraryPlay : dict.home.libraryPause}
+                aria-pressed={userPaused}
+                onClick={() => {
+                  if (userPaused) setInteracting(false);
+                  setUserPaused(!userPaused);
+                }}
+                className="grid size-9 shrink-0 place-items-center rounded-full border border-ink/10 text-ink-soft transition-colors hover:border-gold/60 hover:text-ink"
+              >
+                {userPaused ? <PlayIcon size={15} /> : <PauseIcon size={15} />}
+              </button>
+            )}
           </div>
         )}
       </div>

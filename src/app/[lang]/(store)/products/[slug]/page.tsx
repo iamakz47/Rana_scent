@@ -6,7 +6,7 @@ import { ProductCard } from "@/features/catalog/components/product-card";
 import { ProductGallery } from "@/features/catalog/components/product-gallery";
 import { PurchasePanel } from "@/features/catalog/components/purchase-panel";
 import { SelectedColorSpec, VariantSelectionProvider } from "@/features/catalog/components/color-selection";
-import { getProduct, getProductsBySlug, getRelatedProducts, listFreeFragrances, listProducts } from "@/features/catalog/queries";
+import { fragrancesForSize, getProduct, getProductsBySlug, getRelatedProducts, listFreeFragrances, listProducts } from "@/features/catalog/queries";
 import { boxDimensionsText, formatMl, infoKeys, specRows } from "@/features/catalog/product-details";
 import { RichText } from "@/components/ui/rich-text";
 import { hasColorChoice, lowestPrice, productStock } from "@/features/catalog/types";
@@ -54,7 +54,9 @@ export default async function ProductPage({ params }: PageProps<"/[lang]/product
     getRelatedProducts(product),
     getProductsBySlug(product.compatibleWith),
     getProductsBySlug(product.bundleContents?.map((item) => item.slug) ?? []),
-    product.freeFragrances ? listFreeFragrances() : Promise.resolve([]),
+    product.freeFragrances
+      ? listFreeFragrances().then((all) => fragrancesForSize(all, product.freeFragranceSizeMl))
+      : Promise.resolve([]),
   ]);
   const colors = hasColorChoice(product);
   const structured = specRows(product.deviceSpecs ?? {}, locale, {

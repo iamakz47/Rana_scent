@@ -16,24 +16,13 @@ type Card = {
   offers?: boolean;
 };
 
-const arch = (
-  <svg
-    aria-hidden
-    viewBox="0 0 400 500"
-    className="absolute inset-x-[12%] bottom-0 h-[88%] w-[76%] text-sand"
-    fill="none"
-    preserveAspectRatio="none"
-  >
-    <path d="M0 500 V200 a200 200 0 0 1 400 0 V500" fill="currentColor" fillOpacity="0.6" />
-  </svg>
-);
-
 const zoom =
   "h-full w-full transition-transform duration-700 ease-[var(--ease-out-expo)] group-hover/cat:-translate-y-1.5 group-hover/cat:scale-[1.04] motion-reduce:transform-none";
 
 // Quick-access categories directly under the hero, plus Offers & Bundles as
-// a fourth card. Desktop: a balanced four-card grid. Phones: a horizontal
-// carousel that snaps card by card. Each card is one link.
+// a fourth card: a compact grid everywhere, so all four are visible without
+// horizontal scrolling (2x2 on phones, four in a row from tablet up). Each
+// card is one link.
 export function CategoryShowcase({
   categories,
   locale,
@@ -59,7 +48,6 @@ export function CategoryShowcase({
           alt=""
           pendingLabel={dict.common.photoComingSoon}
           sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 72vw"
-          backdrop={arch}
           className={zoom}
         />
       ),
@@ -71,7 +59,7 @@ export function CategoryShowcase({
       body: dict.home.offersCardBody,
       offers: true,
       visual: offerImage ? (
-        <ProductVisual src={offerImage.src} variants={offerImage.variants} alt="" pendingLabel={dict.common.photoComingSoon} sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 72vw" backdrop={arch} className={zoom} />
+        <ProductVisual src={offerImage.src} variants={offerImage.variants} alt="" pendingLabel={dict.common.photoComingSoon} sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 72vw" className={zoom} />
       ) : (
         // No offer photo yet: a gold panel with a simple gift-bundle motif.
         <div className={cn(zoom, "relative grid place-items-center bg-[radial-gradient(120%_90%_at_50%_0%,color-mix(in_oklab,var(--color-gold)_55%,transparent),transparent_70%)]")}>
@@ -93,13 +81,13 @@ export function CategoryShowcase({
         </h2>
 
         <ul
-          className="scrollbar-none -mx-4 mt-8 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-2 sm:mx-0 sm:mt-10 sm:grid sm:snap-none sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4 lg:gap-5"
+          className="mt-8 grid grid-cols-2 gap-3 sm:mt-10 sm:gap-4 lg:grid-cols-4 lg:gap-5"
           data-testid="home-categories"
         >
           {cards.map((card, index) => (
             <li
               key={card.key}
-              className="reveal w-[72vw] max-w-[19rem] shrink-0 snap-start sm:w-auto sm:max-w-none"
+              className="reveal"
               style={{ animationDelay: `${index * 60}ms` }}
             >
               <Link

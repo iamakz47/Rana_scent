@@ -66,6 +66,7 @@ export type ProductValues = {
   dimensions: { length: string; width: string; height: string };
   info_sections: InfoSections;
   free_fragrances: "" | "1" | "2";
+  free_fragrance_size_ml: "" | "170" | "500";
   free_fragrance_eligible: boolean;
   spaces: string[];
   is_featured: boolean;
@@ -525,6 +526,7 @@ export function ProductEditor({
   const [showEnglish, setShowEnglish] = useState(simpleSpecKeys.some((key) => values.simple_specs[key].en));
   const [descTab, setDescTab] = useState<"ar" | "en">("ar");
   const [advancedOpen, setAdvancedOpen] = useState(Boolean(state.fieldErrors?.slug));
+  const [freeCount, setFreeCount] = useState(values.free_fragrances || "0");
 
   const patch = (key: string, change: Partial<VariantValue>) =>
     setVariants((current) => current.map((v) => (v.key === key ? { ...v, ...change } : v)));
@@ -863,13 +865,34 @@ export function ProductEditor({
         {type === "diffuser" || type === "refill" ? (
           <Panel title={c.sections.free}>
             {type === "diffuser" ? (
-              <Field label={c.freeCount} htmlFor="free_fragrances" className="sm:max-w-xs">
-                <Select id="free_fragrances" name="free_fragrances" defaultValue={values.free_fragrances || "0"}>
-                  <option value="0">{c.freeNone}</option>
-                  <option value="1">{c.freeOne}</option>
-                  <option value="2">{c.freeTwo}</option>
-                </Select>
-              </Field>
+              <div className="flex flex-wrap gap-4">
+                <Field label={c.freeCount} htmlFor="free_fragrances" className="sm:max-w-xs">
+                  <Select
+                    id="free_fragrances"
+                    name="free_fragrances"
+                    value={freeCount}
+                    onChange={(e) => setFreeCount(e.target.value)}
+                  >
+                    <option value="0">{c.freeNone}</option>
+                    <option value="1">{c.freeOne}</option>
+                    <option value="2">{c.freeTwo}</option>
+                  </Select>
+                </Field>
+                {freeCount !== "0" ? (
+                  <Field
+                    label={c.freeSize}
+                    htmlFor="free_fragrance_size_ml"
+                    className="sm:max-w-xs"
+                    error={state.fieldErrors?.free_fragrance_size_ml ? c.freeSizeRequired : undefined}
+                  >
+                    <Select id="free_fragrance_size_ml" name="free_fragrance_size_ml" defaultValue={values.free_fragrance_size_ml || ""}>
+                      <option value="">{c.freeSizeChoose}</option>
+                      <option value="170">{c.freeSize170}</option>
+                      <option value="500">{c.freeSize500}</option>
+                    </Select>
+                  </Field>
+                ) : null}
+              </div>
             ) : (
               <Checkbox name="free_fragrance_eligible" label={t.p5.freeEligible} hint={t.p5.freeEligibleHint} defaultChecked={values.free_fragrance_eligible} />
             )}

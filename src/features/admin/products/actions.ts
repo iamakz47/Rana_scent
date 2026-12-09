@@ -47,6 +47,7 @@ export async function saveProduct(_prev: ActionResult, formData: FormData): Prom
       device_specs: details.device_specs,
       info_sections: details.info_sections,
       free_fragrances: details.free_fragrances,
+      free_fragrance_size_ml: details.free_fragrance_size_ml,
       free_fragrance_eligible: details.free_fragrance_eligible,
     },
   });
@@ -139,6 +140,7 @@ export async function duplicateProduct(_prev: ActionResult, formData: FormData):
       device_specs: row.device_specs,
       info_sections: row.info_sections,
       free_fragrances: row.free_fragrances ? String(row.free_fragrances) : "",
+      free_fragrance_size_ml: row.free_fragrance_size_ml ?? null,
       free_fragrance_eligible: row.free_fragrance_eligible,
       variants: variants.map((v, index) => ({
         sku: skuMap.get(v.id),

@@ -102,18 +102,17 @@ test.describe("offers across the store", () => {
     });
   }
 
-  test("on a phone the category cards swipe sideways and snap, without widening the page", async ({ page }) => {
+  test("on a phone the category cards show in a compact 2x2 grid, without horizontal scrolling", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     for (const lang of ["ar", "en"] as const) {
       await page.goto(`/${lang}`);
       const list = page.getByTestId("home-categories");
-      await expect(list).toBeVisible();
-      expect(await list.evaluate((el) => getComputedStyle(el).scrollSnapType)).toContain("x");
-      expect(await list.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-      // Swiping to the end reaches the offers card.
       await list.scrollIntoViewIfNeeded();
-      await list.evaluate((el) => el.scrollTo({ left: (getComputedStyle(el).direction === "rtl" ? -1 : 1) * el.scrollWidth, behavior: "instant" }));
+      await expect(list).toBeVisible();
+      expect(await list.evaluate((el) => getComputedStyle(el).display)).toBe("grid");
+      expect(await list.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+      // All four cards sit in the grid at once; the offers card (last, reading order) needs no scrolling to reach.
       await expect(page.getByTestId("home-offers-card")).toBeInViewport();
     }
   });

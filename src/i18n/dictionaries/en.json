@@ -46,6 +46,8 @@
     "libraryPrevious": "Previous fragrance",
     "libraryNext": "Next fragrance",
     "libraryGoTo": "Go to {name}",
+    "libraryPause": "Pause fragrance carousel",
+    "libraryPlay": "Play fragrance carousel",
     "storyTitle": "From refill to atmosphere",
     "storySteps": [
       {
@@ -503,6 +505,7 @@
       "fragrance_unavailable": "One of your chosen free fragrances is no longer available. Please choose another in your cart.",
       "fragrance_invalid": "Your free fragrance choices need updating. Please review your cart.",
       "fragrance_duplicate": "Please choose different free fragrances.",
+      "fragrance_size_not_configured": "This item's free fragrance size hasn't been set up yet. Please contact us or try again later.",
       "discount_blocked_by_offer": "Discount codes can't be combined with an offer in your cart."
     }
   },

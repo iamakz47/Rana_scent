@@ -8,7 +8,7 @@ import { Price } from "@/components/ui/price";
 import { bundleAvailableQuantity } from "@/features/cart/availability";
 import { QuantityStepper } from "@/features/cart/quantity-stepper";
 import { addToCart, setCartDrawerOpen, useCartLines, type BundleComponentLine } from "@/features/cart/store";
-import type { FreeFragrance } from "@/features/catalog/queries";
+import { fragrancesForSize, type FreeFragrance } from "@/features/catalog/types";
 import { useI18n } from "@/i18n/client";
 import { format } from "@/i18n/format";
 import { formatKWD } from "@/lib/money";
@@ -35,8 +35,9 @@ export function OfferPurchasePanel({ offer, fragrances }: { offer: Offer; fragra
       offer.items.map((item) => {
         const choice: OfferItemChoice =
           item.lockedVariant ?? item.choices.find((c) => c.variantId === colorChoice[item.productId]) ?? item.defaultVariant;
-        const fragranceIds = (fragranceChoice[item.productId] ?? []).filter((id) => fragrances.some((f) => f.id === id));
-        return { item, choice, fragranceIds };
+        const sized = fragrancesForSize(fragrances, item.freeFragranceSizeMl);
+        const fragranceIds = (fragranceChoice[item.productId] ?? []).filter((id) => sized.some((f) => f.id === id));
+        return { item, choice, sized, fragranceIds };
       }),
     [offer.items, colorChoice, fragranceChoice, fragrances],
   );
@@ -62,8 +63,9 @@ export function OfferPurchasePanel({ offer, fragrances }: { offer: Offer; fragra
   const quantityToAdd = Math.min(quantity, maxQuantity);
   const soldOut = availableQuantity <= 0;
   // Mirrors PurchasePanel: a required fragrance picker with nothing to pick
-  // from blocks the button outright, rather than only on submit.
-  const fragrancesUnavailable = offer.items.some((item) => item.freeFragrances && fragrances.length === 0);
+  // from (no eligible fragrances, or no configured size) blocks the button
+  // outright, rather than only on submit.
+  const fragrancesUnavailable = resolved.some(({ item, sized }) => item.freeFragrances && sized.length === 0);
   const fragrancesComplete = resolved.every(
     ({ item, fragranceIds }) => !item.freeFragrances || fragranceIds.length === item.freeFragrances,
   );
@@ -71,13 +73,13 @@ export function OfferPurchasePanel({ offer, fragrances }: { offer: Offer; fragra
   return (
     <div className="space-y-8">
       <ul className="divide-y divide-ink/10 border-y border-ink/10">
-        {resolved.map(({ item }) => (
+        {resolved.map(({ item, sized }) => (
           <OfferItemSelector
             key={item.productId}
             item={item}
             colorValue={colorChoice[item.productId] ?? item.defaultVariant.variantId}
             onColorChange={(variantId) => setColorChoice((prev) => ({ ...prev, [item.productId]: variantId }))}
-            fragrances={fragrances}
+            fragrances={sized}
             fragranceValue={fragranceChoice[item.productId] ?? []}
             onFragranceChange={(ids) => {
               setFragranceChoice((prev) => ({ ...prev, [item.productId]: ids }));
@@ -120,15 +122,22 @@ export function OfferPurchasePanel({ offer, fragrances }: { offer: Offer; fragra
                 setShowErrors(true);
                 return;
               }
-              const components: BundleComponentLine[] = resolved.map(({ item, choice, fragranceIds }) => ({
+              const components: BundleComponentLine[] = resolved.map(({ item, choice, sized, fragranceIds }) => ({
                 itemProductId: item.productId,
                 variantId: choice.variantId,
                 name: item.name,
                 variantLabel: choice.label,
                 quantity: item.quantity,
                 ...(choice.colorHex ? { colorHex: choice.colorHex } : {}),
+                ...(item.freeFragranceSizeMl ? { freeFragranceSizeMl: item.freeFragranceSizeMl } : {}),
                 ...(item.freeFragrances
-                  ? { fragrances: fragranceIds.map((id) => ({ id, name: fragrances.find((f) => f.id === id)!.name })) }
+                  ? {
+                      fragrances: fragranceIds.map((id) => ({
+                        id,
+                        name: sized.find((f) => f.id === id)!.name,
+                        sizeMl: item.freeFragranceSizeMl,
+                      })),
+                    }
                   : {}),
               }));
               addToCart(

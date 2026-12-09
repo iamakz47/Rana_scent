@@ -40,6 +40,12 @@ const sizeMlOf = (row: object) => {
   const ml = (row as { size_ml?: number | null }).size_ml;
   return typeof ml === "number" && ml > 0 ? ml : undefined;
 };
+// Read defensively, so the catalogue still loads against a database that
+// hasn't had the complimentary-fragrance-size migration applied yet.
+const freeFragranceSizeMlOf = (row: object) => {
+  const ml = (row as { free_fragrance_size_ml?: number | null }).free_fragrance_size_ml;
+  return ml === 170 || ml === 500 ? ml : undefined;
+};
 
 function photos(rows: MediaRow[], product: { name_ar: string; name_en: string }) {
   return [...rows]
@@ -69,7 +75,7 @@ export async function loadSupabaseCatalog(): Promise<CatalogData> {
       .select(
         `id, slug, type, name_ar, name_en, short_description_ar, short_description_en, description_ar, description_en,
          notes, specs, specs_confirmed, spaces, is_featured, is_new, position, published_at,
-         device_specs, info_sections, free_fragrances, free_fragrance_eligible,
+         device_specs, info_sections, free_fragrances, free_fragrance_eligible, free_fragrance_size_ml,
          product_variants(*, inventory(on_hand)),
          product_media(*, media_assets(bucket, path, alt_ar, alt_en, variant_widths, has_alpha)),
          product_scents(position, scent_families(slug)),
@@ -137,6 +143,7 @@ export async function loadSupabaseCatalog(): Promise<CatalogData> {
       deviceSpecs: parseDeviceSpecs(row.device_specs),
       info: parseInfoSections(row.info_sections),
       freeFragrances: row.type === "diffuser" && (row.free_fragrances === 1 || row.free_fragrances === 2) ? row.free_fragrances : undefined,
+      freeFragranceSizeMl: row.type === "diffuser" ? freeFragranceSizeMlOf(row) : undefined,
       freeFragranceEligible: row.free_fragrance_eligible,
       compatibleWith: [...(links.get(row.slug) ?? [])],
       spaces: row.spaces.filter((s): s is Space => (allSpaces as readonly string[]).includes(s)),

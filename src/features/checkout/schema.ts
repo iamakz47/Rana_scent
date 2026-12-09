@@ -103,5 +103,5 @@ export const knownCheckoutErrors = new Set([
   "payment_method_unavailable", "too_many_orders", "cart_empty", "cart_invalid", "item_unavailable",
   "out_of_stock", "quantity_invalid", "discount_invalid", "discount_used_up", "discount_minimum",
   "delivery_unavailable", "fragrance_selection_required", "fragrance_unavailable", "fragrance_invalid",
-  "fragrance_duplicate", "discount_blocked_by_offer",
+  "fragrance_duplicate", "discount_blocked_by_offer", "fragrance_size_not_configured",
 ]);

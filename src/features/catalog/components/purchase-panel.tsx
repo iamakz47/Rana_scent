@@ -13,8 +13,8 @@ import { toCartLine } from "@/features/cart/to-cart-line";
 import { WishlistButton } from "@/features/wishlist/wishlist-button";
 import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/cn";
-import type { FreeFragrance } from "../queries";
-import { hasColorChoice, type Product } from "../types";
+import { formatMl } from "../product-details";
+import { hasColorChoice, type FreeFragrance, type Product } from "../types";
 import { Swatch, useVariantSelection } from "./color-selection";
 import { FreeFragrancePicker } from "./free-fragrance-picker";
 
@@ -128,6 +128,7 @@ export function PurchasePanel({ product, fragrances = [] }: { product: Product; 
         <section aria-label={dict.product.freeFragrances} className="space-y-3">
           <p className="text-step--1 font-medium text-gold-deep">
             {freeCount === 1 ? dict.product.freeFragrancesOne : dict.product.freeFragrancesTwo}
+            {product.freeFragranceSizeMl ? ` (${formatMl(product.freeFragranceSizeMl, locale)})` : ""}
           </p>
           <FreeFragrancePicker
             count={freeCount}
@@ -155,7 +156,7 @@ export function PurchasePanel({ product, fragrances = [] }: { product: Product; 
             }
             const selected = chosen.map((id) => {
               const fragrance = fragrances.find((f) => f.id === id)!;
-              return { id: fragrance.id, name: fragrance.name };
+              return { id: fragrance.id, name: fragrance.name, sizeMl: product.freeFragranceSizeMl };
             });
             addToCart({ ...toCartLine(product, variant), ...(freeCount ? { fragrances: selected } : {}) }, quantityToAdd);
             setAdded(true);

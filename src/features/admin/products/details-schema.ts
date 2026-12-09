@@ -12,8 +12,9 @@ type Result = {
   device_specs: DeviceSpecs;
   info_sections: InfoSections;
   free_fragrances: "" | "1" | "2";
+  free_fragrance_size_ml: "" | "170" | "500";
   free_fragrance_eligible: boolean;
-  errors: Record<string, "freeCount" | "dimensions">;
+  errors: Record<string, "freeCount" | "freeSize" | "dimensions">;
 };
 
 const get = (formData: FormData, key: string) => {
@@ -70,10 +71,21 @@ export function readProductDetails(formData: FormData, type: string): Result {
   if (!["0", "1", "2"].includes(free)) errors.free_fragrances = "freeCount";
   const freeValue = free === "1" || free === "2" ? free : "";
 
+  // The complimentary fragrance size is required once a quantity is set
+  // (diffuser only): never guessed, so an owner who hasn't configured it yet
+  // simply leaves the product unpurchasable rather than getting a default.
+  const size = get(formData, "free_fragrance_size_ml");
+  let freeSizeValue: "" | "170" | "500" = size === "170" || size === "500" ? size : "";
+  if (type === "diffuser" && freeValue && !freeSizeValue) {
+    errors.free_fragrance_size_ml = "freeSize";
+  }
+  if (!freeValue) freeSizeValue = "";
+
   return {
     device_specs: specs as DeviceSpecs,
     info_sections: info as InfoSections,
     free_fragrances: type === "diffuser" ? freeValue : "",
+    free_fragrance_size_ml: type === "diffuser" ? freeSizeValue : "",
     free_fragrance_eligible: formData.get("free_fragrance_eligible") !== null ? formData.get("free_fragrance_eligible") === "on" : true,
     errors,
   };

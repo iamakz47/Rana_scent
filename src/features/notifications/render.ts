@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Locale } from "@/i18n/config";
 import type { Database } from "@/types/database";
+import { formatMl } from "@/features/catalog/product-details";
 import { loadOwnerOrder, type SnapshotContext } from "./order-snapshot";
 import { renderOwnerOrderEmail, renderOwnerTestEmail } from "./owner-email";
 import { renderEmail, type EmailKind, type EmailOrder, type RenderedEmail } from "./templates";
@@ -13,7 +14,7 @@ import { renderEmail, type EmailKind, type EmailOrder, type RenderedEmail } from
 type Db = SupabaseClient<Database>;
 export type OutboxMessage = Database["public"]["Tables"]["email_messages"]["Row"];
 
-type Fragrance = { device_no: number; slot: number; name_ar: string; name_en: string };
+type Fragrance = { device_no: number; slot: number; name_ar: string; name_en: string; size_ml: number | null };
 
 function freeFragranceText(rows: Fragrance[], locale: Locale): string {
   if (!rows.length) return "";
@@ -22,7 +23,7 @@ function freeFragranceText(rows: Fragrance[], locale: Locale): string {
     const names = rows
       .filter((r) => r.device_no === device)
       .sort((a, b) => a.slot - b.slot)
-      .map((r) => (locale === "ar" ? r.name_ar : r.name_en))
+      .map((r) => (locale === "ar" ? r.name_ar : r.name_en) + (r.size_ml ? ` (${formatMl(r.size_ml, locale)})` : ""))
       .join(locale === "ar" ? "، " : ", ");
     return devices.length > 1 ? `${locale === "ar" ? "الجهاز" : "Device"} ${device}: ${names}` : names;
   });
@@ -33,7 +34,7 @@ async function loadCustomerOrder(db: Db, orderId: string, locale: Locale) {
   const { data: o } = await db
     .from("orders")
     .select(
-      "id, number, access_token, customer_name, phone, payment_method, subtotal_fils, discount_fils, shipping_fils, total_fils, refunded_fils, shipping_address, courier, tracking_number, estimated_delivery, order_items(name_ar, name_en, variant_label_ar, variant_label_en, quantity, line_total_fils, order_item_fragrances(device_no, slot, name_ar, name_en)), payments(method, status, created_at)",
+      "id, number, access_token, customer_name, phone, payment_method, subtotal_fils, discount_fils, shipping_fils, total_fils, refunded_fils, shipping_address, courier, tracking_number, estimated_delivery, order_items(name_ar, name_en, variant_label_ar, variant_label_en, quantity, line_total_fils, order_item_fragrances(device_no, slot, name_ar, name_en, size_ml)), payments(method, status, created_at)",
     )
     .eq("id", orderId)
     .maybeSingle();

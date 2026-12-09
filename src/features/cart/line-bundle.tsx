@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { Swatch } from "@/features/catalog/components/color-selection";
 import { FreeFragrancePicker } from "@/features/catalog/components/free-fragrance-picker";
-import type { FreeFragrance } from "@/features/catalog/queries";
+import { formatMl } from "@/features/catalog/product-details";
+import { fragrancesForSize, type FreeFragrance } from "@/features/catalog/types";
 import { useI18n } from "@/i18n/client";
 import { setBundleComponentFragrances, type BundleComponentLine, type CartLine } from "./store";
 
@@ -24,22 +25,23 @@ function BundleComponentFragrances({
   const [draft, setDraft] = useState<string[]>(component.fragrances?.map((f) => f.id) ?? []);
   if (!component.fragrances?.length) return null;
   const count = component.fragrances.length as 1 | 2;
+  const sized = fragrances ? fragrancesForSize(fragrances, component.freeFragranceSizeMl) : undefined;
 
-  if (editing && fragrances) {
+  if (editing && sized) {
     return (
       <div className="mt-2 space-y-3">
-        <FreeFragrancePicker count={count} fragrances={fragrances} value={draft} onChange={setDraft} compact />
+        <FreeFragrancePicker count={count} fragrances={sized} value={draft} onChange={setDraft} compact />
         <div className="flex gap-3">
           <button
             type="button"
-            disabled={draft.filter((id) => fragrances.some((f) => f.id === id)).length < count}
+            disabled={draft.filter((id) => sized.some((f) => f.id === id)).length < count}
             onClick={() => {
               setBundleComponentFragrances(
                 lineId,
                 component.itemProductId,
                 draft.map((id) => {
-                  const f = fragrances.find((item) => item.id === id)!;
-                  return { id: f.id, name: f.name };
+                  const f = sized.find((item) => item.id === id)!;
+                  return { id: f.id, name: f.name, sizeMl: component.freeFragranceSizeMl };
                 }),
               );
               setEditing(false);
@@ -60,16 +62,19 @@ function BundleComponentFragrances({
     );
   }
 
-  const unavailable = fragrances ? component.fragrances.some((f) => !fragrances.some((item) => item.id === f.id)) : false;
+  const unavailable = sized ? component.fragrances.some((f) => !sized.some((item) => item.id === f.id)) : false;
   return (
     <div className="mt-1 text-step--1">
+      {component.freeFragranceSizeMl ? (
+        <p className="text-ink-soft">{formatMl(component.freeFragranceSizeMl, locale)}</p>
+      ) : null}
       <ol className="list-decimal ps-5 text-ink-soft">
         {component.fragrances.map((f, index) => (
           <li key={`${f.id}-${index}`}>{f.name[locale]}</li>
         ))}
       </ol>
       {unavailable ? <p className="mt-1 text-[#86352b]">{dict.checkout.errors.fragrance_unavailable}</p> : null}
-      {fragrances ? (
+      {sized ? (
         <button
           type="button"
           onClick={() => {

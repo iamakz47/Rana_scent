@@ -65,6 +65,10 @@ export type Product = {
   info?: InfoSections;
   // Diffusers: free fragrance cartridges included per device (1 or 2).
   freeFragrances?: 1 | 2;
+  // Diffusers: the configured bottle size (ml) of those free fragrances.
+  // Undefined until the owner sets it; a diffuser with freeFragrances set
+  // but no configured size cannot be purchased yet.
+  freeFragranceSizeMl?: 170 | 500;
   // Refills: may be chosen as a free fragrance (default true).
   freeFragranceEligible?: boolean;
   // Category slugs the product belongs to.
@@ -125,4 +129,18 @@ export function variantImages(product: Product, variant: ProductVariant | undefi
 // The variant shown first: the first one in stock, else the first one.
 export function defaultVariant(product: Product): ProductVariant {
   return product.variants.find((variant) => variant.stock > 0) ?? product.variants[0];
+}
+
+// A refill a customer can choose as a complimentary fragrance, with the
+// bottle sizes it's eligible at right now. Declared here (not in ./queries,
+// which pulls in server-only catalog-loading code) so client components can
+// import `fragrancesForSize` without crossing the server/client boundary.
+export type FreeFragrance = { id: string; slug: string; name: Localized; family?: ScentFamily; sizes: number[] };
+
+// Narrows a catalogue of free fragrances to those eligible at one configured
+// size. A diffuser with no configured size (sizeMl undefined) has nothing
+// eligible — never falls back to showing every size.
+export function fragrancesForSize(fragrances: FreeFragrance[], sizeMl: number | undefined): FreeFragrance[] {
+  if (!sizeMl) return [];
+  return fragrances.filter((f) => f.sizes.includes(sizeMl));
 }

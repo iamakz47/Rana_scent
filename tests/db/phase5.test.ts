@@ -39,7 +39,10 @@ async function makeProduct(type: "diffuser" | "refill", price: number, stock: nu
   if (error) throw error;
   const { data: variant } = await service
     .from("product_variants")
-    .insert({ product_id: product.id, sku: `RS-P5-${tag()}`, label_ar: "قياسي", label_en: "Standard", price_fils: price })
+    .insert({
+      product_id: product.id, sku: `RS-P5-${tag()}`, label_ar: "قياسي", label_en: "Standard", price_fils: price,
+      ...(type === "refill" ? { size_ml: 170 } : {}),
+    })
     .select("id")
     .single();
   await service.from("inventory").update({ on_hand: stock }).eq("variant_id", variant!.id);
@@ -70,8 +73,8 @@ beforeAll(async () => {
   await service.from("shipping_rates").update({ is_active: true, price_fils: 2000, free_over_fils: 50000 }).eq("name_en", "Standard delivery");
   await service.from("store_settings").update({ cod_enabled: true, free_fragrance_allow_duplicates: true }).eq("id", 1);
 
-  twoFree = await makeProduct("diffuser", 25000, 50, { free_fragrances: 2 });
-  oneFree = await makeProduct("diffuser", 18000, 50, { free_fragrances: 1 });
+  twoFree = await makeProduct("diffuser", 25000, 50, { free_fragrances: 2, free_fragrance_size_ml: 170 });
+  oneFree = await makeProduct("diffuser", 18000, 50, { free_fragrances: 1, free_fragrance_size_ml: 170 });
   const refill = await makeProduct("refill", 4000, 30);
   refillVariant = refill.variant;
   musk = refill.product;

@@ -13,13 +13,9 @@ type Props = { slide: HeroSlide; locale: Locale; priority: boolean };
 export function HeroSlideContent({ slide, locale, priority }: Props) {
   const dark = slide.theme === "dark";
   const { media } = slide;
-  // Compositions draw their own stage; the plain arch only backs uploaded banners.
-  const composed = Boolean(media.artwork) && !media.desktop && !media.mobile;
 
   return (
     <div className={cn("relative h-full w-full overflow-hidden", dark ? "theme-dark" : "bg-beige")}>
-      {!composed && <Arch dark={dark} className="absolute bottom-0 end-[-12%] h-[96%] lg:end-[2%]" />}
-
       <div className="container-page relative flex h-full flex-col pb-24 pt-6 sm:pb-28 lg:grid lg:grid-cols-[1fr_1fr] lg:items-center lg:gap-10 lg:py-0">
         <div className="slide-art relative min-h-0 flex-1 lg:order-last lg:h-[78%]">
           {media.desktop || media.mobile ? (
@@ -82,15 +78,6 @@ export function HeroSlideContent({ slide, locale, priority }: Props) {
   );
 }
 
-function Arch({ dark, className }: { dark: boolean; className?: string }) {
-  return (
-    <svg aria-hidden viewBox="0 0 600 700" className={cn("pointer-events-none text-sand opacity-70", className)} fill="none">
-      <path d="M40 700 V320 a260 260 0 0 1 520 0 V700" fill="currentColor" fillOpacity={dark ? 0.35 : 0.55} />
-      <path d="M90 700 V330 a210 210 0 0 1 420 0 V700" stroke="var(--color-gold)" strokeOpacity="0.45" />
-    </svg>
-  );
-}
-
 // Slide compositions built from real product photos, used until a designed
 // banner is uploaded for the slide.
 function SlideArtwork({ kind, label }: { kind: NonNullable<HeroSlide["media"]["artwork"]>; label: string }) {
@@ -106,7 +93,6 @@ function SlideArtwork({ kind, label }: { kind: NonNullable<HeroSlide["media"]["a
         // so the photos' faint studio tone never shows a frame.
         className="absolute inset-0 isolate overflow-hidden bg-beige [mask-composite:intersect] [mask-image:linear-gradient(to_bottom,#000_90%,transparent),linear-gradient(to_right,transparent,#000_8%,#000_92%,transparent)]"
       >
-        <Arch dark={false} className="absolute inset-x-[6%] bottom-0 mx-auto h-[100%]" />
         <div className="absolute bottom-0 end-0 aspect-square h-full">
           <Image
             src="/images/products/rana-tower.jpg"
@@ -133,11 +119,12 @@ function SlideArtwork({ kind, label }: { kind: NonNullable<HeroSlide["media"]["a
     );
   }
   if (kind === "refills") {
-    // A light arch panel inside the dark slide: the bottle photo blends into
-    // it, and the panel itself becomes the composition.
+    // A light, clean-cornered panel inside the dark slide: the bottle photo
+    // blends into it, and the panel itself becomes the composition. No arch
+    // or other drawn shape — just a plain stage, like ProductVisual's.
     return (
       <div role="img" aria-label={label} className="absolute inset-0 flex items-end justify-center">
-        <div className="relative isolate h-[94%] w-[min(78%,26rem)] overflow-hidden rounded-t-full bg-[#efe7db]">
+        <div className="relative isolate h-[94%] w-[min(78%,26rem)] overflow-hidden rounded-[2.5rem] bg-[#efe7db]">
           <Image
             src="/images/products/aroma-oil-500ml.jpg"
             alt=""

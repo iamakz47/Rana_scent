@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Locale } from "@/i18n/config";
 import type { Database } from "@/types/database";
+import { formatMl } from "@/features/catalog/product-details";
 import type { OwnerOrder } from "./owner-email";
 import type { EmailOrder } from "./templates";
 
@@ -50,7 +51,7 @@ export async function loadOwnerOrder(db: Db, orderId: string, locale: Locale, ct
   const { data: o } = await db
     .from("orders")
     .select(
-      "id, number, created_at, placed_at, customer_name, phone, email, shipping_address, delivery_instructions, customer_note, payment_method, subtotal_fils, discount_fils, shipping_fils, total_fils, discount_code_id, order_items(id, product_id, sku, name_ar, name_en, variant_label_ar, variant_label_en, unit_price_fils, quantity, line_total_fils, order_item_fragrances(device_no, slot, name_ar, name_en)), payments(method, status, created_at)",
+      "id, number, created_at, placed_at, customer_name, phone, email, shipping_address, delivery_instructions, customer_note, payment_method, subtotal_fils, discount_fils, shipping_fils, total_fils, discount_code_id, order_items(id, product_id, sku, name_ar, name_en, variant_label_ar, variant_label_en, unit_price_fils, quantity, line_total_fils, order_item_fragrances(device_no, slot, name_ar, name_en, size_ml)), payments(method, status, created_at)",
     )
     .eq("id", orderId)
     .maybeSingle();
@@ -63,7 +64,7 @@ export async function loadOwnerOrder(db: Db, orderId: string, locale: Locale, ct
     itemIds.length
       ? db
           .from("order_item_components")
-          .select("order_item_id, item_product_id, name_ar, name_en, variant_label_ar, variant_label_en, color_hex, quantity, position, order_item_component_fragrances(device_no, slot, name_ar, name_en)")
+          .select("order_item_id, item_product_id, name_ar, name_en, variant_label_ar, variant_label_en, color_hex, quantity, position, order_item_component_fragrances(device_no, slot, name_ar, name_en, size_ml)")
           .in("order_item_id", itemIds)
           .order("position")
       : Promise.resolve({ data: [] as never[] }),
@@ -110,7 +111,7 @@ export async function loadOwnerOrder(db: Db, orderId: string, locale: Locale, ct
           names: (i.order_item_fragrances ?? [])
             .filter((f) => f.device_no === device)
             .sort((a, b) => a.slot - b.slot)
-            .map((f) => (ar ? f.name_ar : f.name_en)),
+            .map((f) => (ar ? f.name_ar : f.name_en) + (f.size_ml ? ` (${formatMl(f.size_ml, locale)})` : "")),
         })),
         components: (components ?? [])
           .filter((c) => c.order_item_id === i.id)
@@ -121,7 +122,7 @@ export async function loadOwnerOrder(db: Db, orderId: string, locale: Locale, ct
             colorHex: c.color_hex,
             fragrances: [...(c.order_item_component_fragrances ?? [])]
               .sort((a, b) => a.device_no - b.device_no || a.slot - b.slot)
-              .map((f) => (ar ? f.name_ar : f.name_en)),
+              .map((f) => (ar ? f.name_ar : f.name_en) + (f.size_ml ? ` (${formatMl(f.size_ml, locale)})` : "")),
           })),
       };
     }),

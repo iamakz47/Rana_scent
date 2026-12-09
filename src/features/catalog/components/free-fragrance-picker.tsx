@@ -3,7 +3,7 @@
 import { useId } from "react";
 import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/cn";
-import type { FreeFragrance } from "../queries";
+import type { FreeFragrance } from "../types";
 
 // Free fragrance choices for one device: one or two dropdowns filled from the
 // live fragrance catalogue, under a soft caution note. The choice is a
