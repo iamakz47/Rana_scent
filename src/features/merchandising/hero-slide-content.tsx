@@ -119,11 +119,12 @@ function SlideArtwork({ kind, label }: { kind: NonNullable<HeroSlide["media"]["a
     );
   }
   if (kind === "refills") {
-    // A light arch panel inside the dark slide: the bottle photo blends into
-    // it, and the panel itself becomes the composition.
+    // A light, clean-cornered panel inside the dark slide: the bottle photo
+    // blends into it, and the panel itself becomes the composition. No arch
+    // or other drawn shape — just a plain stage, like ProductVisual's.
     return (
       <div role="img" aria-label={label} className="absolute inset-0 flex items-end justify-center">
-        <div className="relative isolate h-[94%] w-[min(78%,26rem)] overflow-hidden rounded-t-full bg-[#efe7db]">
+        <div className="relative isolate h-[94%] w-[min(78%,26rem)] overflow-hidden rounded-[2.5rem] bg-[#efe7db]">
           <Image
             src="/images/products/aroma-oil-500ml.jpg"
             alt=""
