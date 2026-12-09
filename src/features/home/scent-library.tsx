@@ -29,9 +29,12 @@ const AUTOPLAY_MS = 1500;
 // panel. Desktop gets arrow controls; touch gets native swipe and
 // scroll-snap (scroll-snap-stop: always, so one swipe lands on exactly one
 // card; spacing is margin, not flex gap, which some WebKit versions miscount
-// as snap-point geometry), with a dot trail below the shelf. Autoplays every
-// 1.5s, looping first↔last, with the same pause rules (hover, focus, touch,
-// off-screen, background tab, reduced motion) as the homepage hero.
+// as snap-point geometry), with a dot trail below the shelf. A JS backstop
+// re-centres the nearest card once scrolling settles, since some WebKit
+// builds don't finish their own snap correction after a short, slow flick.
+// Autoplays every 1.5s, looping first↔last, with the same pause rules
+// (hover, focus, touch, off-screen, background tab, reduced motion) as the
+// homepage hero.
 export function ScentLibrary({ refills }: { refills: Refill[] }) {
   const { locale, dict } = useI18n();
   const [activeId, setActiveId] = useState(refills[0]?.id);
@@ -93,18 +96,24 @@ export function ScentLibrary({ refills }: { refills: Refill[] }) {
     const track = trackRef.current;
     if (!track) return;
     let frame = 0;
+    let settle: number | undefined;
 
     const update = () => {
       const trackRect = track.getBoundingClientRect();
+      const trackCenter = trackRect.left + trackRect.width / 2;
       let bestId: string | undefined;
+      let nearestId: string | undefined;
+      let nearestOffset = Infinity;
       for (const refill of refills) {
         const el = itemRefs.current.get(refill.id);
         if (!el) continue;
         const rect = el.getBoundingClientRect();
         const visible = Math.min(rect.right, trackRect.right) - Math.max(rect.left, trackRect.left);
-        if (visible / rect.width >= 0.6) {
-          bestId = refill.id;
-          break;
+        if (!bestId && visible / rect.width >= 0.6) bestId = refill.id;
+        const offset = Math.abs(rect.left + rect.width / 2 - trackCenter);
+        if (offset < nearestOffset) {
+          nearestOffset = offset;
+          nearestId = refill.id;
         }
       }
       if (bestId) setActiveId(bestId);
@@ -112,17 +121,33 @@ export function ScentLibrary({ refills }: { refills: Refill[] }) {
         start: track.scrollLeft <= 1,
         end: track.scrollLeft + track.clientWidth >= track.scrollWidth - 1,
       });
+      return { nearestId, nearestOffset };
+    };
+
+    // Some WebKit builds don't finish the scroll-snap correction after a
+    // short, slow flick, leaving a card straddling two snap points. Once
+    // scrolling has fully settled, nudge it the rest of the way there if
+    // it isn't centred — unless a finger is still down, mid-gesture.
+    const settleCheck = () => {
+      if (touchStart.current) return;
+      const { nearestId, nearestOffset } = update();
+      if (nearestId && nearestOffset > 2) {
+        itemRefs.current.get(nearestId)?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+      }
     };
 
     const onScroll = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(update);
+      window.clearTimeout(settle);
+      settle = window.setTimeout(settleCheck, 150);
     };
     update();
     track.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
     return () => {
       cancelAnimationFrame(frame);
+      window.clearTimeout(settle);
       track.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
     };
