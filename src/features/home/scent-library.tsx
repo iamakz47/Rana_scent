@@ -28,9 +28,10 @@ const AUTOPLAY_MS = 1500;
 // price, family and notes — nothing is locked behind hover or a separate
 // panel. Desktop gets arrow controls; touch gets native swipe and
 // scroll-snap (scroll-snap-stop: always, so one swipe lands on exactly one
-// card), with a dot trail below the shelf. Autoplays every 1.5s, looping
-// first↔last, with the same pause rules (hover, focus, touch, off-screen,
-// background tab, reduced motion) as the homepage hero.
+// card; spacing is margin, not flex gap, which some WebKit versions miscount
+// as snap-point geometry), with a dot trail below the shelf. Autoplays every
+// 1.5s, looping first↔last, with the same pause rules (hover, focus, touch,
+// off-screen, background tab, reduced motion) as the homepage hero.
 export function ScentLibrary({ refills }: { refills: Refill[] }) {
   const { locale, dict } = useI18n();
   const [activeId, setActiveId] = useState(refills[0]?.id);
@@ -209,7 +210,7 @@ export function ScentLibrary({ refills }: { refills: Refill[] }) {
 
           <ul
             ref={trackRef}
-            className="scrollbar-none -mx-4 flex snap-x snap-mandatory gap-5 overflow-x-auto px-[calc(50vw-min(39vw,12rem))] pb-2 scroll-px-[calc(50vw-min(39vw,12rem))] sm:mx-0 sm:px-[calc(50%-9rem)] sm:scroll-px-[calc(50%-9rem)] lg:gap-6 lg:px-[calc(50%-11.5rem)] lg:scroll-px-[calc(50%-11.5rem)]"
+            className="scrollbar-none -mx-4 flex snap-x snap-mandatory overflow-x-auto px-[calc(50vw-min(39vw,12rem))] pb-2 scroll-px-[calc(50vw-min(39vw,12rem))] sm:mx-0 sm:px-[calc(50%-9rem)] sm:scroll-px-[calc(50%-9rem)] lg:px-[calc(50%-11.5rem)] lg:scroll-px-[calc(50%-11.5rem)]"
           >
             {refills.map((refill) => {
               const isActive = refill.id === active.id;
@@ -221,7 +222,7 @@ export function ScentLibrary({ refills }: { refills: Refill[] }) {
                     if (node) itemRefs.current.set(refill.id, node);
                     else itemRefs.current.delete(refill.id);
                   }}
-                  className="w-[min(78vw,24rem)] shrink-0 snap-center [scroll-snap-stop:always] sm:w-72 lg:w-[23rem]"
+                  className="me-5 w-[min(78vw,24rem)] shrink-0 snap-center [scroll-snap-stop:always] last:me-0 sm:w-72 lg:me-6 lg:w-[23rem] lg:last:me-0"
                 >
                   <Link
                     href={localePath(locale, `/products/${refill.slug}`)}
