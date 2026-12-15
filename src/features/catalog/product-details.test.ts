@@ -141,7 +141,7 @@ describe("admin product details form", () => {
     return data;
   };
 
-  it("accepts 0, 1 or 2 free fragrances for diffusers only", () => {
+  it("accepts 0 to 4 free fragrances for diffusers only", () => {
     expect(readProductDetails(form({}), "diffuser").free_fragrances).toBe("");
     expect(
       readProductDetails(form({ free_fragrances: "0" }), "diffuser").errors,
@@ -151,7 +151,10 @@ describe("admin product details form", () => {
         .free_fragrances,
     ).toBe("2");
     expect(
-      readProductDetails(form({ free_fragrances: "3" }), "diffuser").errors
+      readProductDetails(form({ free_fragrances: "4" }), "diffuser").free_fragrances,
+    ).toBe("4");
+    expect(
+      readProductDetails(form({ free_fragrances: "5" }), "diffuser").errors
         .free_fragrances,
     ).toBe("freeCount");
     expect(

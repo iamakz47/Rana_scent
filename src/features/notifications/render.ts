@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Locale } from "@/i18n/config";
 import type { Database } from "@/types/database";
 import { formatMl } from "@/features/catalog/product-details";
-import { loadOwnerOrder, type SnapshotContext } from "./order-snapshot";
+import { loadOwnerOrder, withProvider, type SnapshotContext } from "./order-snapshot";
 import { renderOwnerOrderEmail, renderOwnerTestEmail } from "./owner-email";
 import { renderEmail, type EmailKind, type EmailOrder, type RenderedEmail } from "./templates";
 
@@ -45,7 +45,7 @@ async function loadCustomerOrder(db: Db, orderId: string, locale: Locale) {
     customerName: o.customer_name,
     phone: o.phone,
     paymentMethod: o.payment_method === "cod" ? "cod" : "tap",
-    paymentLabel: payments[0]?.method ? payments[0].method.toUpperCase() : null,
+    paymentLabel: withProvider(o.payment_method, payments[0]?.method ? payments[0].method.toUpperCase() : null),
     subtotalFils: o.subtotal_fils,
     discountFils: o.discount_fils,
     shippingFils: o.shipping_fils,

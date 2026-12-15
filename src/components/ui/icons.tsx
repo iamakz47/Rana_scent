@@ -105,3 +105,72 @@ export const PlayIcon = (p: IconProps) => (
     <path d="M8 5.5v13l10.5-6.5L8 5.5Z" />
   </Icon>
 );
+
+// Recommended-space icons (diffuser product page and editor).
+export const HallIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M6 11V8.5A2.5 2.5 0 0 1 8.5 6h7A2.5 2.5 0 0 1 18 8.5V11" />
+    <path d="M4.5 11.5A1.5 1.5 0 0 1 6 13v1.5h12V13a1.5 1.5 0 1 1 1.5 1.5V17h-15v-2.5A1.5 1.5 0 0 1 4.5 11.5Z" />
+    <path d="M6 17v2M18 17v2" />
+  </Icon>
+);
+
+export const SofaIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M5 10V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2" />
+    <path d="M3.5 12a1.5 1.5 0 0 1 3 0v1.5h11V12a1.5 1.5 0 0 1 3 0v4.5h-17Z" />
+    <path d="M5.5 16.5V18.5M18.5 16.5V18.5M12 6v7.5" />
+  </Icon>
+);
+
+export const BriefcaseIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="3.5" y="7.5" width="17" height="12" rx="2" />
+    <path d="M9 7.5V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v1.5M3.5 12.5h17M11 12.5v1.5h2v-1.5" />
+  </Icon>
+);
+
+export const BathIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M3.5 12h17v2.5a4 4 0 0 1-4 4h-9a4 4 0 0 1-4-4Z" />
+    <path d="M6 12V6.5a2 2 0 0 1 3.7-1.05M8.5 7.5l2-1.5M7 18.5l-1 1.5M17 18.5l1 1.5" />
+  </Icon>
+);
+
+export const DoorIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M6.5 20.5V5a1.5 1.5 0 0 1 1.5-1.5h8A1.5 1.5 0 0 1 17.5 5v15.5M4 20.5h16" />
+    <path d="M14.5 12.5v.01" />
+  </Icon>
+);
+
+export const BedIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M3.5 18.5V6M3.5 13.5h17v5M20.5 13.5v-2a3 3 0 0 0-3-3h-6v5" />
+    <circle cx="7.5" cy="10.5" r="1.75" />
+  </Icon>
+);
+
+export const MajlisIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M3.5 17.5v-5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v5Z" />
+    <path d="M3.5 14.5h17M7 10.5V8.5a1.5 1.5 0 0 1 3 0v2M14 10.5V8.5a1.5 1.5 0 0 1 3 0v2M5 17.5v2M19 17.5v2" />
+  </Icon>
+);
+
+export const CarIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4.5 16.5v-4l1.8-4.4A2 2 0 0 1 8.2 6.8h7.6a2 2 0 0 1 1.9 1.3l1.8 4.4v4Z" />
+    <path d="M4.5 12.5h15M6 16.5v2M18 16.5v2" />
+    <circle cx="8" cy="14.5" r=".6" />
+    <circle cx="16" cy="14.5" r=".6" />
+  </Icon>
+);
+
+export const TruckIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M3.5 6.5h10v10h-10zM13.5 9.5h3.6l3.4 3.6v3.4h-7" />
+    <circle cx="7" cy="17.5" r="1.75" />
+    <circle cx="17" cy="17.5" r="1.75" />
+  </Icon>
+);

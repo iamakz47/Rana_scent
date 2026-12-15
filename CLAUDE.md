@@ -8,6 +8,8 @@
 - Design rules: `docs/design-system.md`. Vetted agent skills: `.claude/skills/` (see its README).
 - Before a PR: `npm run check`, `npm run build`, `npm run test:e2e`.
 - Owner handover and launch checklist: `docs/OWNER-HANDOVER.md`.
+- Payments: provider adapters in `src/features/payments` (MaakPay/KlickPay v3, deema, Tap legacy, mock). Statuses are normalised into `record_payment_result`; only provider re-checks mark orders paid. MaakPay production URL is unpublished: never guess it.
+- Delivery rule (`private.free_delivery_reason`): free with any diffuser, else free when subtotal − discount > 20.000 KWD. Complimentary bottles (0–4 per diffuser) deduct stock at placement (`private.reserve_complimentary`).
 
 ## Working rules (owner's standing instructions)
 

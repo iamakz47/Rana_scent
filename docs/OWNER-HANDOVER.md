@@ -37,6 +37,25 @@ written here, and none ever should be.**
 - Stock is per product/colour/size in the product editor. Low-stock alerts use
   the threshold in Admin → Settings (default 5).
 - Bundle and offer stock is limited by the stock of the items inside them.
+- **Complimentary fragrances**: each diffuser gives 0–4 free bottles (product
+  editor → *Free fragrances*), in the 170 ml or 500 ml size you choose. When an
+  order is placed, every free bottle is taken from the stock of the exact
+  fragrance and size the customer picked (example: 500 ml stock 20, one diffuser
+  with 4 × 500 ml free → 16). Free and paid bottles share the same stock, so a
+  fragrance can't be oversold; cancelling an unpaid or cancelled order returns
+  them once. Orders placed before this change are not touched.
+- **Recommended spaces** (diffusers only): tick the spaces in the product editor;
+  only the ticked ones appear on the product page under *Ideal spaces*. Nothing
+  is ticked automatically.
+
+## Delivery fees
+
+- Any order containing a diffuser (also inside an offer) ships **free**.
+- Otherwise delivery is free when the items total **after discounts is over
+  KWD 20.000** (exactly 20.000 still pays the normal fee).
+- Otherwise the fee set in Admin → Settings → Delivery applies.
+- The rule is enforced by the database for both the checkout summary and the
+  order; the product pages show the matching message.
 
 ## 4. Orders
 
@@ -46,8 +65,13 @@ written here, and none ever should be.**
 - **Checkout is currently closed.** Cash on delivery and online payment are
   both **off** (Admin → Settings → Commerce). Do not turn them on until the
   launch checklist below is complete and you have approved it.
-- Online payment (Tap) is only marked *paid* after the server re-checks the
-  charge with Tap and the amount and currency match the order exactly.
+- Online payment (MaakPay; Tap for older orders) and deema are only marked
+  *paid* after the server re-checks the payment with the provider and the
+  amount and currency match the order exactly. A browser redirect never counts.
+- Payment switches (Admin → Settings → Payments): **online payment**, **deema**
+  and **cash on delivery** are independent and all **off**. The same page shows
+  each provider's state (Not configured / Sandbox configured / Production
+  configured / Enabled / Disabled) without ever showing a key.
 
 ## 5. Offers
 
@@ -89,7 +113,9 @@ dates and photos. Details: `docs/phase-7-offers-bundles.md`.
 | Resend | Sends order emails | Free (once created) | $0 — 3,000 emails/month, 100/day, 1 domain |
 | GitHub | Source code | Free | $0 |
 | Domain name | e.g. ranascent.com / .com.kw | Not bought | yearly fee at the registrar (typically ~$10–20/yr for .com; .kw domains cost more) |
-| Tap Payments | KNET / cards / Apple Pay | Not contracted | per-transaction fees under your Tap contract |
+| MaakPay (KlickPay) | KNET / cards / Apple Pay / Google Pay / Samsung Pay | Not contracted | fees under your MaakPay contract (customer pays no fee) |
+| deema | Buy now, pay later | Not contracted | fees under your deema contract |
+| Tap Payments | Previous provider (kept for old orders) | Not contracted | — |
 
 Notes (prices as published by each provider; recheck before buying):
 
@@ -112,7 +138,7 @@ Notes (prices as published by each provider; recheck before buying):
 | GitHub repository `iamakz47/Rana_scent` | personal account `iamakz47` | Transfer to a business GitHub account/organisation (Settings → Transfer) |
 | Resend | not created | Create with the business email, enable 2FA |
 | Domain registrar | not bought | Buy in the business's name, enable auto-renew and registrar lock |
-| Tap Payments | not created | Merchant account in the company's name (commercial licence needed) |
+| MaakPay / deema | not created | Merchant accounts in the company's name (commercial licence needed) |
 
 Use a shared business mailbox (e.g. `admin@<domain>`) for all accounts and
 keep 2FA recovery codes in a safe place.
@@ -189,13 +215,40 @@ Tick in order. Nothing here requires a developer except where marked.
 - Already done: database migrations, scheduler secrets in Vault and the
   per-minute scheduler (Supabase Cron) are live.
 
-**D. Tap Payments**
-- [ ] Merchant account in the company's name (commercial licence, bank account).
-- [ ] Sandbox: Vercel variables `PAYMENTS_PROVIDER=tap`, `TAP_SECRET_KEY=sk_test_…`
-      on **Preview** only → developer runs one sandbox payment on a preview deployment.
-- [ ] Live (only after your written approval): `TAP_SECRET_KEY=sk_live_…` and
-      `TAP_LIVE_ENABLED=true` on Production, then switch on online payment in
-      Admin → Settings. Cash on delivery is a separate switch there.
+**D. MaakPay (online payment)** — code ready, not verified with real credentials
+- [ ] Merchant account in the company's name; ask KlickPay for **staging**
+      `client-id` / `client-secret` and, in writing, the **production API base URL**
+      (it is not published in their documentation).
+- [ ] Vercel variables on **Preview** only: `PAYMENTS_PROVIDER=maakpay`,
+      `MAAKPAY_CLIENT_ID`, `MAAKPAY_CLIENT_SECRET`, `MAAKPAY_WEBHOOK_SECRET`
+      (a long random value you choose), `MAAKPAY_ENV=sandbox`.
+- [ ] Developer registers the webhook with KlickPay (`POST /webhooks/config`):
+      URL `https://<domain>/api/payments/maakpay/webhook`, `secret_key` = the
+      `MAAKPAY_WEBHOOK_SECRET` value, all 8 events. Customers return to
+      `https://<domain>/<ar|en>/checkout/return` (set automatically per payment).
+- [ ] Developer runs sandbox KNET (test card 888888 0000000001, 09/2030, PIN 0000),
+      a declined payment and a refund on a preview deployment.
+- [ ] Live (only after your written approval): `MAAKPAY_ENV=production`,
+      `MAAKPAY_API_BASE=<URL confirmed by KlickPay>`, `MAAKPAY_LIVE_ENABLED=true`
+      and production keys on Production, then switch on online payment.
+      Optional: `MAAKPAY_PAYMENT_ENDPOINT` (default `general-link` = KlickPay page
+      with every method enabled on your account).
+- Tap: when `PAYMENTS_PROVIDER=maakpay`, Tap takes no new payments. Keep
+  `TAP_SECRET_KEY` only if old Tap payments need refunds.
+
+**D2. deema (buy now, pay later)** — code ready, not verified with real credentials.
+MaakPay's documentation does not include deema, so deema is connected directly.
+- [ ] deema merchant approval; sandbox API key from the deema merchant portal.
+- [ ] Vercel variables on **Preview**: `DEEMA_API_KEY`, `DEEMA_ENV=sandbox`,
+      `DEEMA_WEBHOOK_SECRET` (random value), optional `DEEMA_WEBHOOK_HEADER`
+      (default `x-rana-webhook-secret`).
+- [ ] deema portal → Webhooks: URL `https://<domain>/api/payments/deema/webhook`,
+      custom header = `DEEMA_WEBHOOK_HEADER` with value `DEEMA_WEBHOOK_SECRET`.
+- [ ] deema go-live checklist: sandbox success, cancel and refund tests (developer),
+      plus the deema promotional widget if deema requires it (public widget key).
+- [ ] Live (after your written approval): `DEEMA_ENV=production`,
+      `DEEMA_LIVE_ENABLED=true`, production key, then switch on deema in
+      Admin → Settings. deema decides eligibility; the minimum order is KWD 1.000.
 
 **E. Ownership**
 - [ ] Complete the transfers in section 9.

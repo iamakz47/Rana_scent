@@ -17,7 +17,7 @@ type Db = SupabaseClient<Database>;
 
 export type SnapshotContext = { origin: string; supabaseUrl: string };
 
-const methodLabels: Record<string, string> = { knet: "KNET", card: "Visa / Mastercard", apple_pay: "Apple Pay" };
+const methodLabels: Record<string, string> = { knet: "KNET", card: "Visa / Mastercard", mpgs: "Visa / Mastercard", credit_debit_card: "Visa / Mastercard", apple_pay: "Apple Pay", google_pay: "Google Pay", samsung_pay: "Samsung Pay" };
 
 function imageUrl(asset: { bucket: string; path: string } | null | undefined, ctx: SnapshotContext): string | null {
   if (!asset?.path || !/^[A-Za-z0-9][A-Za-z0-9/_.-]*$/.test(asset.path)) return null;
@@ -88,7 +88,10 @@ export async function loadOwnerOrder(db: Db, orderId: string, locale: Locale, ct
     deliveryInstructions: o.delivery_instructions ?? "",
     customerNote: o.customer_note ?? "",
     paymentMethod,
-    paymentLabel: captured?.method ? (methodLabels[captured.method] ?? captured.method.toUpperCase()) : null,
+    paymentLabel: withProvider(
+      o.payment_method,
+      captured?.method ? (methodLabels[captured.method] ?? captured.method.toUpperCase()) : null,
+    ),
     // Online orders reach the owner only after a verified capture.
     paymentStatus: paymentMethod === "cod" ? "cod_unpaid" : "paid",
     subtotalFils: o.subtotal_fils,
@@ -127,4 +130,11 @@ export async function loadOwnerOrder(db: Db, orderId: string, locale: Locale, ct
       };
     }),
   };
+}
+
+// Names the provider for MaakPay / deema orders ("MaakPay · KNET", "deema").
+export function withProvider(paymentMethod: string, label: string | null): string | null {
+  if (paymentMethod === "deema") return "deema";
+  if (paymentMethod === "maakpay") return label ? `MaakPay · ${label}` : "MaakPay";
+  return label;
 }

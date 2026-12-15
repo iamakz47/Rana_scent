@@ -115,8 +115,10 @@ describe("pricing is computed by the server", () => {
     });
     expect(error).toBeNull();
     expect(data.subtotal_fils).toBe(29000);
-    expect(data.shipping_fils).toBe(2000);
-    expect(data.total_fils).toBe(31000);
+    // Over 20.000 KWD with no diffuser: free delivery (strictly more than).
+    expect(data.shipping_fils).toBe(0);
+    expect(data.free_delivery).toBe("threshold");
+    expect(data.total_fils).toBe(29000);
     expect(data.delivery_available).toBe(true);
   });
 
@@ -125,17 +127,17 @@ describe("pricing is computed by the server", () => {
     const p = payload([{ variant_id: variantId, quantity: 2, unit_price_fils: 1 } as never], { total_fils: 1 });
     const { data, error } = await place(p);
     expect(error).toBeNull();
-    expect(data.total_fils).toBe(31000);
+    expect(data.total_fils).toBe(29000);
     expect(data.status).toBe("awaiting_payment");
     expect(await stockOf(variantId)).toBe(before - 2);
 
     const { data: order } = await service.from("orders").select("subtotal_fils, shipping_fils, phone").eq("id", data.order_id).single();
-    expect(order).toMatchObject({ subtotal_fils: 29000, shipping_fils: 2000 });
+    expect(order).toMatchObject({ subtotal_fils: 29000, shipping_fils: 0 });
     expect(order!.phone).toMatch(/^\+965\d{8}$/);
     const { data: moves } = await service.from("inventory_movements").select("reason, quantity_change").eq("order_id", data.order_id);
     expect(moves).toEqual([{ reason: "sale", quantity_change: -2 }]);
     const { data: pay } = await service.from("payments").select("status, amount_fils").eq("order_id", data.order_id).single();
-    expect(pay).toEqual({ status: "initiated", amount_fils: 31000 });
+    expect(pay).toEqual({ status: "initiated", amount_fils: 29000 });
   });
 
   it("applies free delivery above the threshold", async () => {
@@ -232,7 +234,8 @@ describe("discount codes", () => {
       p_discount_code: pct.toLowerCase(),
     });
     expect(quote.data.discount_fils).toBe(2900);
-    expect(quote.data.total_fils).toBe(29000 - 2900 + 2000);
+    // 26.100 after the discount is still over 20.000: delivered free.
+    expect(quote.data.total_fils).toBe(29000 - 2900);
 
     const first = await place(payload([{ variant_id: variantId, quantity: 1 }], { discount_code: once }));
     expect(first.error).toBeNull();

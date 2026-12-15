@@ -59,6 +59,7 @@ export async function listFreeFragrances(): Promise<FreeFragrance[]> {
       name: p.name,
       family: p.scentFamily,
       sizes: [...new Set(p.variants.filter((v) => v.stock > 0 && v.sizeMl).map((v) => v.sizeMl!))],
+      stock: Object.fromEntries(p.variants.filter((v) => v.stock > 0 && v.sizeMl).map((v) => [v.sizeMl!, v.stock])),
     }));
 }
 

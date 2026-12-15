@@ -85,7 +85,10 @@
     "living": "Living room",
     "bedroom": "Bedroom",
     "office": "Office",
-    "car": "Car"
+    "car": "Car",
+    "hall": "Hall",
+    "bathroom": "Bathroom",
+    "small_room": "Small room"
   },
   "families": {
     "oud": "Oud",
@@ -213,7 +216,25 @@
     "color": "Colour",
     "colorsAvailable": "Available colours",
     "colorUnavailable": "Unavailable",
-    "descriptionTitle": "Description"
+    "descriptionTitle": "Description",
+    "freeFragrancesThree": "Includes 3 free fragrances",
+    "freeFragrancesFour": "Includes 4 free fragrances",
+    "freeThird": "Third fragrance",
+    "freeFourth": "Fourth fragrance",
+    "idealSpaces": "Ideal spaces",
+    "idealSpaceLabels": {
+      "hall": "Halls",
+      "living": "Living rooms",
+      "office": "Offices",
+      "bathroom": "Bathrooms",
+      "small_room": "Small rooms",
+      "bedroom": "Bedrooms",
+      "majlis": "Majlis",
+      "car": "Cars"
+    },
+    "deliveryDiffuser": "Complimentary delivery across Kuwait",
+    "deliveryThreshold": "Enjoy free delivery on orders over KWD 20",
+    "freeStockLimit": "Only {count} available at this size"
   },
   "cart": {
     "title": "Your cart",
@@ -506,8 +527,18 @@
       "fragrance_invalid": "Your free fragrance choices need updating. Please review your cart.",
       "fragrance_duplicate": "Please choose different free fragrances.",
       "fragrance_size_not_configured": "This item's free fragrance size hasn't been set up yet. Please contact us or try again later.",
-      "discount_blocked_by_offer": "Discount codes can't be combined with an offer in your cart."
-    }
+      "discount_blocked_by_offer": "Discount codes can't be combined with an offer in your cart.",
+      "fragrance_out_of_stock": "There aren't enough bottles of a complimentary fragrance you chose. Please choose another fragrance or reduce the quantity.",
+      "deema_declined": "deema couldn't approve this order. Your items are back in stock; please choose another payment method.",
+      "email_required": "An email address is needed for online payment."
+    },
+    "freeDeliveryDiffuser": "Complimentary delivery: your order includes a diffuser",
+    "freeDeliveryThreshold": "Complimentary delivery on orders over KWD 20",
+    "payOnlineMaak": "Pay online",
+    "payOnlineMaakHint": "Card or KNET on MaakPay's secure page. The methods shown there are those enabled for our store.",
+    "payDeema": "Buy now, pay later with deema",
+    "payDeemaHint": "You'll continue on deema's secure page. Approval and instalment terms are decided by deema.",
+    "deemaMinimum": "Available for orders of KWD 1 or more."
   },
   "order": {
     "title": "Order #{number}",
@@ -541,7 +572,9 @@
     "saveLink": "Bookmark this page to follow your order.",
     "methods": {
       "tap": "Online (Tap)",
-      "cod": "Cash on delivery"
+      "cod": "Cash on delivery",
+      "maakpay": "Online payment (MaakPay)",
+      "deema": "deema (buy now, pay later)"
     },
     "timeline": "Order progress",
     "refunded": "Refunded",

@@ -14,7 +14,8 @@ export const productTypes = [
 // Types the product editor offers. Offers ("bundle") are created and edited
 // only in Admin → Offers, which also manages what they include.
 export const editorProductTypes = ["diffuser", "refill", "accessory"] as const;
-export const spaces = ["majlis", "living", "bedroom", "office", "car"] as const;
+// Stable space identifiers, in display order (same set as the catalogue's).
+export const spaces = ["hall", "living", "office", "bathroom", "small_room", "bedroom", "majlis", "car"] as const;
 
 // The only bottle sizes a new or changed fragrance refill variant may use.
 // Existing variants at another size (set before this restriction existed)

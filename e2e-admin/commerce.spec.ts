@@ -28,7 +28,9 @@ async function fillCheckout(page: Page, { cod = false, phone = "5512 3456" } = {
   await page.locator("#street").fill("Salem Al Mubarak");
   await page.locator("#building").fill("12");
   if (cod) await page.getByRole("radio", { name: /cash on delivery/i }).click();
-  await expect(page.locator("#checkout-summary").locator("..")).toContainText("KWD 31.000");
+  // Orders containing a diffuser ship free: 29.000 + 0 delivery.
+  await expect(page.locator("#checkout-summary").locator("..")).toContainText("KWD 29.000");
+  await expect(page.getByTestId("free-delivery-reason")).toContainText("includes a diffuser");
 }
 
 test.describe("customer purchase", () => {
@@ -37,7 +39,7 @@ test.describe("customer purchase", () => {
     await fillCheckout(page);
     await page.getByRole("button", { name: "Continue to payment" }).click();
     await page.waitForURL(/test-payment/);
-    await expect(page.getByText("KWD 31.000").filter({ visible: true })).toBeVisible();
+    await expect(page.getByText("KWD 29.000").filter({ visible: true }).first()).toBeVisible();
     await page.getByRole("button", { name: "Approve payment" }).click();
     await page.waitForURL(/\/en\/order\?/);
     await expect(page.getByText("Payment confirmed")).toBeVisible();
@@ -110,7 +112,7 @@ test.describe("customer purchase", () => {
     await page.getByPlaceholder("Discount code").fill(code.toLowerCase());
     await page.getByRole("button", { name: "Apply" }).click();
     await expect(page.getByText("Code applied")).toBeVisible();
-    await expect(page.locator("#checkout-summary").locator("..")).toContainText("KWD 28.100");
+    await expect(page.locator("#checkout-summary").locator("..")).toContainText("KWD 26.100");
     await page.getByPlaceholder("Discount code").fill("");
     await page.getByRole("button", { name: "Remove" }).click();
     await page.getByPlaceholder("Discount code").fill("NOTACODE");

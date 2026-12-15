@@ -104,6 +104,7 @@ async function buildOffers(): Promise<Offer[]> {
         defaultVariant: toChoice(item, unit),
         freeFragrances: item.freeFragrances,
         freeFragranceSizeMl: item.freeFragranceSizeMl,
+        isDiffuser: item.type === "diffuser",
       });
     }
     if (incomplete || items.length === 0) continue;

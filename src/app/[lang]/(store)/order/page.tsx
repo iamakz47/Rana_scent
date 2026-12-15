@@ -19,7 +19,7 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 type CustomerOrder = {
   number: number;
   status: string;
-  payment_method: "tap" | "cod";
+  payment_method: "tap" | "maakpay" | "deema" | "cod";
   customer_name: string;
   phone: string;
   subtotal_fils: number;
@@ -82,7 +82,7 @@ async function Order({ searchParams }: { searchParams: PageProps<"/[lang]/order"
   }
 
   const statusLabel = (t.statuses as Record<string, string>)[order.status] ?? order.status;
-  const failed = order.status === "cancelled" && order.payment_method === "tap" && order.payment_status !== "captured";
+  const failed = order.status === "cancelled" && order.payment_method !== "cod" && order.payment_status !== "captured";
   const note =
     order.status === "awaiting_payment"
       ? t.awaiting

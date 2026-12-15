@@ -145,7 +145,7 @@ describe("validation on the server", () => {
 });
 
 describe("orders keep each device's choices", () => {
-  it("stores choices per device, charges nothing for them and doesn't touch fragrance stock", async () => {
+  it("stores choices per device, charges nothing for them and takes the bottles from fragrance stock", async () => {
     const muskStock = await stock(refillVariant);
     const deviceStock = await stock(twoFree.variant);
     const { data, error } = await customer.client.rpc("place_order", {
@@ -158,7 +158,8 @@ describe("orders keep each device's choices", () => {
     // 3 devices × 25.000 + delivery (free over 50.000): the fragrances add nothing.
     expect(data.total_fils).toBe(75000);
     expect(await stock(twoFree.variant)).toBe(deviceStock - 3);
-    expect(await stock(refillVariant)).toBe(muskStock);
+    // One complimentary bottle per device per choice: musk ×2 (devices 1-2).
+    expect(await stock(refillVariant)).toBe(muskStock - 2);
 
     const { data: item } = await service.from("order_items").select("id, quantity, unit_price_fils").eq("order_id", data.order_id).single();
     expect(item).toMatchObject({ quantity: 3, unit_price_fils: 25000 });
@@ -182,7 +183,7 @@ describe("orders keep each device's choices", () => {
     // Nobody writes them directly.
     expect((await support.client.from("order_item_fragrances").insert({ order_item_id: item!.id, device_no: 9, slot: 1, name_ar: "x", name_en: "x" })).error).not.toBeNull();
 
-    // Cancelling restores device stock once and keeps the history.
+    // Cancelling restores device and complimentary stock once and keeps the history.
     expect((await support.client.from("orders").update({ status: "cancelled" }).eq("id", data.order_id)).error).toBeNull();
     expect(await stock(twoFree.variant)).toBe(deviceStock);
     expect(await stock(refillVariant)).toBe(muskStock);

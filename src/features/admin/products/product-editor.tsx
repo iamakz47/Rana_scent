@@ -42,6 +42,8 @@ import {
   type SimpleSpecKey,
 } from "@/features/catalog/product-details";
 import { useFormAction } from "@/lib/use-form-action";
+import { spaceIcons } from "@/features/catalog/components/space-icon";
+import type { FreeCountValue } from "./details-schema";
 import {
   editorProductTypes,
   productTypes,
@@ -90,7 +92,7 @@ export type ProductValues = {
   simple_specs: Record<SimpleSpecKey, { ar: string; en: string }>;
   dimensions: { length: string; width: string; height: string };
   info_sections: InfoSections;
-  free_fragrances: "" | "1" | "2";
+  free_fragrances: FreeCountValue;
   free_fragrance_size_ml: "" | "170" | "500";
   free_fragrance_eligible: boolean;
   spaces: string[];
@@ -168,6 +170,61 @@ function CheckboxGroup({
         />
       ))}
     </div>
+  );
+}
+
+// Diffusers: the spaces a device suits, as icon tiles (multi-select
+// checkboxes posting the stable identifiers in name="spaces").
+function SpacePicker({
+  legend,
+  hint,
+  labels,
+  initial,
+}: {
+  legend: string;
+  hint: string;
+  labels: Record<string, string>;
+  initial: string[];
+}) {
+  const [values, setValues] = useState<string[]>(initial);
+  return (
+    <fieldset data-testid="space-picker">
+      <legend className="mb-1 text-step--1 font-medium text-ink">{legend}</legend>
+      <p className="mb-3 text-[0.78rem] text-ink-soft">{hint}</p>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {spaces.map((space) => {
+          const Icon = spaceIcons[space];
+          const on = values.includes(space);
+          return (
+            <label
+              key={space}
+              className={cn(
+                "relative flex cursor-pointer flex-col items-center gap-2 rounded-2xl border px-3 py-4 text-center text-step--1 transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-gold-deep",
+                on ? "border-gold-deep bg-gold/10 text-ink" : "border-ink/12 bg-canvas text-ink-soft hover:border-gold/60",
+              )}
+            >
+              <input
+                type="checkbox"
+                name="spaces"
+                value={space}
+                checked={on}
+                onChange={(e) =>
+                  setValues((current) => (e.target.checked ? [...current, space] : current.filter((v) => v !== space)))
+                }
+                className="sr-only"
+              />
+              <Icon size={26} className={on ? "text-gold-deep" : undefined} />
+              <span>{labels[space] ?? space}</span>
+              {on ? (
+                <span aria-hidden className="absolute end-2 top-2 inline-grid size-4 place-items-center rounded-full bg-gold-deep text-[0.6rem] text-canvas">
+                  ✓
+                </span>
+              ) : null}
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
   );
 }
 
@@ -1385,6 +1442,8 @@ export function ProductEditor({
                     <option value="0">{c.freeNone}</option>
                     <option value="1">{c.freeOne}</option>
                     <option value="2">{c.freeTwo}</option>
+                    <option value="3">{c.freeThree}</option>
+                    <option value="4">{c.freeFour}</option>
                   </Select>
                 </Field>
                 {freeCount !== "0" ? (
@@ -1522,19 +1581,28 @@ export function ProductEditor({
                 />
               </fieldset>
             ) : null}
-            <fieldset>
-              <legend className="mb-2 text-step--1 font-medium text-ink">
-                {t.products.spaces}
-              </legend>
-              <CheckboxGroup
-                name="spaces"
-                options={spaces.map((space) => ({
-                  id: space,
-                  label: t.spaces[space] ?? space,
-                }))}
+            {type === "diffuser" ? (
+              <SpacePicker
+                legend={c.recommendedSpaces}
+                hint={c.recommendedSpacesHint}
+                labels={c.spaceLabels}
                 initial={values.spaces}
               />
-            </fieldset>
+            ) : (
+              <fieldset>
+                <legend className="mb-2 text-step--1 font-medium text-ink">
+                  {t.products.spaces}
+                </legend>
+                <CheckboxGroup
+                  name="spaces"
+                  options={spaces.map((space) => ({
+                    id: space,
+                    label: t.spaces[space] ?? space,
+                  }))}
+                  initial={values.spaces}
+                />
+              </fieldset>
+            )}
             <fieldset>
               <legend className="mb-2 text-step--1 font-medium text-ink">
                 {t.products.sections.compatibility}

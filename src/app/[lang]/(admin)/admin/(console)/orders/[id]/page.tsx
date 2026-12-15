@@ -70,7 +70,7 @@ export default async function OrderDetailPage({ params }: PageProps<"/[lang]/adm
     .filter((r) => ["requested", "processing", "processed"].includes(r.status))
     .reduce((sum, r) => sum + r.amount_fils, 0);
   const providerPayment = (paymentId: string | null) =>
-    order.payments.find((p) => p.id === paymentId && (p.provider === "tap" || p.provider === "mock") && p.provider_charge_id);
+    order.payments.find((p) => p.id === paymentId && ["tap", "mock", "maakpay", "deema"].includes(p.provider) && p.provider_charge_id);
   const finance = can(staff, "finance.write");
   const timeline = [
     ...(history ?? []).map((h) => ({

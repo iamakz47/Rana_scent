@@ -13,7 +13,8 @@ import { CheckoutForm, type CheckoutPrefill } from "@/features/checkout/checkout
 import { createClient } from "@/lib/supabase/server";
 import { accountsEnabled } from "@/features/account/config";
 import { getCustomer } from "@/features/account/dal";
-import { onlinePaymentsAvailable } from "@/features/payments/config";
+import { deemaAvailable, onlinePaymentsAvailable } from "@/features/payments/config";
+import { onlineMethod } from "@/features/payments/service";
 
 export async function generateMetadata(): Promise<Metadata> {
   const dict = await getDictionary();
@@ -26,18 +27,21 @@ async function Checkout() {
   const [locale, dict] = await Promise.all([getLocale(), getDictionary()]);
   let online = false;
   let cod = false;
+  let deema = false;
   let deliveryNote = "";
   if (isLiveCatalog() && isSupabaseConfigured()) {
     const { data } = await createPublicClient()
       .from("store_settings")
-      .select("cod_enabled, online_payments_enabled, delivery_note_ar, delivery_note_en")
+      .select("cod_enabled, online_payments_enabled, deema_enabled, delivery_note_ar, delivery_note_en")
       .eq("id", 1)
       .maybeSingle();
     online = Boolean(data?.online_payments_enabled) && onlinePaymentsAvailable() && isServiceConfigured();
     cod = Boolean(data?.cod_enabled);
+    // deema shows only when the owner enabled it AND its credentials are set.
+    deema = Boolean(data?.deema_enabled) && deemaAvailable() && isServiceConfigured();
     deliveryNote = (locale === "ar" ? data?.delivery_note_ar : data?.delivery_note_en) ?? "";
   }
-  if (!online && !cod) {
+  if (!online && !cod && !deema) {
     return (
       <div className="rounded-[2rem] border border-dashed border-gold/50 px-6 py-20 text-center">
         <p className="font-display text-step-4 text-ink">{dict.checkout.unavailableTitle}</p>
@@ -68,7 +72,16 @@ async function Checkout() {
       address: address ?? null,
     };
   }
-  return <CheckoutForm online={online} cod={cod} deliveryNote={deliveryNote} prefill={prefill} />;
+  return (
+    <CheckoutForm
+      online={online}
+      onlineProvider={online && onlineMethod() === "maakpay" ? "maakpay" : "tap"}
+      deema={deema}
+      cod={cod}
+      deliveryNote={deliveryNote}
+      prefill={prefill}
+    />
+  );
 }
 
 export default async function CheckoutPage() {

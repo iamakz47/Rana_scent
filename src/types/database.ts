@@ -992,33 +992,39 @@ export type Database = {
         Row: {
           device_no: number
           fragrance_product_id: string | null
+          fragrance_variant_id: string | null
           id: number
           name_ar: string
           name_en: string
           order_item_component_id: number
           size_ml: number | null
           slot: number
+          stock_reserved: boolean
         }
         ComputedFields: never
         Insert: {
           device_no: number
           fragrance_product_id?: string | null
+          fragrance_variant_id?: string | null
           id?: never
           name_ar: string
           name_en: string
           order_item_component_id: number
           size_ml?: number | null
           slot: number
+          stock_reserved?: boolean
         }
         Update: {
           device_no?: number
           fragrance_product_id?: string | null
+          fragrance_variant_id?: string | null
           id?: never
           name_ar?: string
           name_en?: string
           order_item_component_id?: number
           size_ml?: number | null
           slot?: number
+          stock_reserved?: boolean
         }
         Relationships: [
           {
@@ -1112,33 +1118,39 @@ export type Database = {
         Row: {
           device_no: number
           fragrance_product_id: string | null
+          fragrance_variant_id: string | null
           id: number
           name_ar: string
           name_en: string
           order_item_id: string
           size_ml: number | null
           slot: number
+          stock_reserved: boolean
         }
         ComputedFields: never
         Insert: {
           device_no: number
           fragrance_product_id?: string | null
+          fragrance_variant_id?: string | null
           id?: never
           name_ar: string
           name_en: string
           order_item_id: string
           size_ml?: number | null
           slot: number
+          stock_reserved?: boolean
         }
         Update: {
           device_no?: number
           fragrance_product_id?: string | null
+          fragrance_variant_id?: string | null
           id?: never
           name_ar?: string
           name_en?: string
           order_item_id?: string
           size_ml?: number | null
           slot?: number
+          stock_reserved?: boolean
         }
         Relationships: [
           {
@@ -2282,6 +2294,7 @@ export type Database = {
       store_settings: {
         Row: {
           cod_enabled: boolean
+          deema_enabled: boolean
           contact_email: string
           contact_phone: string
           currency: string
@@ -2302,6 +2315,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           cod_enabled?: boolean
+          deema_enabled?: boolean
           contact_email?: string
           contact_phone?: string
           currency?: string
@@ -2321,6 +2335,7 @@ export type Database = {
         }
         Update: {
           cod_enabled?: boolean
+          deema_enabled?: boolean
           contact_email?: string
           contact_phone?: string
           currency?: string
@@ -2477,6 +2492,7 @@ export type Database = {
           name_en: string
           sizes_ml: number[]
           slug: string
+          stock: Json
         }[]
       }
       list_published_policies: {
