@@ -30,7 +30,7 @@ const text = (min: number, max: number) => z.string().trim().min(min).max(max);
 const bundleComponentInputSchema = z.object({
   item_product_id: z.uuid(),
   variant_id: z.uuid(),
-  fragrances: z.array(z.uuid()).max(2).optional(),
+  fragrances: z.array(z.uuid()).max(4).optional(),
 });
 
 export const cartItemsSchema = z
@@ -39,7 +39,7 @@ export const cartItemsSchema = z
       variant_id: z.uuid(),
       quantity: z.number().int().min(1).max(20),
       // Free fragrance choices per device; the server checks the count.
-      fragrances: z.array(z.uuid()).max(2).optional(),
+      fragrances: z.array(z.uuid()).max(4).optional(),
       bundle: z.object({ components: z.array(bundleComponentInputSchema).min(1).max(20) }).optional(),
     }),
   )
@@ -70,7 +70,8 @@ export const checkoutSchema = z.object({
   delivery_instructions: text(0, 300),
   customer_note: text(0, 500),
   discount_code: z.string().trim().toUpperCase().max(24),
-  payment_method: z.enum(["tap", "cod"]),
+  // "tap" = pay online with the active provider (MaakPay or Tap).
+  payment_method: z.enum(["tap", "deema", "cod"]),
   items: cartItemsSchema,
 });
 
@@ -100,8 +101,8 @@ export function issueToErrorKey(path: PropertyKey | undefined): string {
 // Errors the database raises on purpose (stable codes we can translate).
 export const knownCheckoutErrors = new Set([
   "name_invalid", "phone_invalid", "email_invalid", "address_invalid", "note_too_long",
-  "payment_method_unavailable", "too_many_orders", "cart_empty", "cart_invalid", "item_unavailable",
+  "payment_method_unavailable", "email_required", "deema_declined", "too_many_orders", "cart_empty", "cart_invalid", "item_unavailable",
   "out_of_stock", "quantity_invalid", "discount_invalid", "discount_used_up", "discount_minimum",
   "delivery_unavailable", "fragrance_selection_required", "fragrance_unavailable", "fragrance_invalid",
-  "fragrance_duplicate", "discount_blocked_by_offer", "fragrance_size_not_configured",
+  "fragrance_duplicate", "discount_blocked_by_offer", "fragrance_size_not_configured", "fragrance_out_of_stock",
 ]);

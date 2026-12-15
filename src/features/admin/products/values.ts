@@ -5,6 +5,7 @@ import { filsToKwdInput } from "@/features/admin/format";
 import type { getAdminProduct, getProductFormOptions } from "@/features/admin/data/catalog";
 import type { ProductOptions, ProductValues } from "./product-editor";
 import { formatSpecs } from "./schema";
+import type { FreeCountValue } from "./details-schema";
 import { parseDeviceSpecs, parseInfoSections, simpleSpecKeys, specValue, type DeviceSpecs, type SimpleSpecKey } from "@/features/catalog/product-details";
 import storeAr from "@/i18n/dictionaries/ar.json";
 import storeEn from "@/i18n/dictionaries/en.json";
@@ -101,7 +102,10 @@ export function toProductValues(row: NonNullable<Awaited<ReturnType<typeof getAd
     simple_specs: simpleSpecs(parseDeviceSpecs(row.device_specs)),
     dimensions: boxDimensions(parseDeviceSpecs(row.device_specs)),
     info_sections: parseInfoSections(row.info_sections),
-    free_fragrances: row.free_fragrances === 1 ? "1" : row.free_fragrances === 2 ? "2" : "",
+    free_fragrances:
+      row.free_fragrances && row.free_fragrances >= 1 && row.free_fragrances <= 4
+        ? (String(row.free_fragrances) as FreeCountValue)
+        : "",
     free_fragrance_size_ml: row.free_fragrance_size_ml === 170 ? "170" : row.free_fragrance_size_ml === 500 ? "500" : "",
     free_fragrance_eligible: row.free_fragrance_eligible,
     spaces: row.spaces,

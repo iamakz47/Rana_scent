@@ -1,6 +1,6 @@
 import type { Localized } from "@/i18n/config";
 import type { Fils } from "@/lib/money";
-import type { ProductImage } from "@/features/catalog/types";
+import type { FreeFragranceCount, ProductImage } from "@/features/catalog/types";
 
 // An offer is a product bundle: the owner picks existing products and
 // quantities and sets one final price. Nothing here duplicates a product;
@@ -30,10 +30,12 @@ export type OfferItem = {
   // The colour used for the original-price calculation and as the initial
   // selection: the locked colour, else the product's own default colour.
   defaultVariant: OfferItemChoice;
-  // Diffusers: free fragrance cartridges included per device (1 or 2).
-  freeFragrances?: 1 | 2;
+  // Diffusers: complimentary fragrance bottles included per device (1–4).
+  freeFragrances?: FreeFragranceCount;
   // Diffusers: the configured bottle size (ml) of those free fragrances.
   freeFragranceSizeMl?: 170 | 500;
+  // Offers containing a diffuser always ship free.
+  isDiffuser?: boolean;
 };
 
 export type Offer = {

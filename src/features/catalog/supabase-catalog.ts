@@ -4,6 +4,7 @@ import { createPublicClient } from "@/lib/supabase/public";
 import { mediaUrl, mediaVariants } from "@/features/media/url";
 import { CATALOG_TAG } from "./cache-tags";
 import {
+  isFreeFragranceCount,
   scentFamilies,
   spaces as allSpaces,
   type Category,
@@ -142,7 +143,7 @@ export async function loadSupabaseCatalog(): Promise<CatalogData> {
       specsConfirmed: row.specs_confirmed,
       deviceSpecs: parseDeviceSpecs(row.device_specs),
       info: parseInfoSections(row.info_sections),
-      freeFragrances: row.type === "diffuser" && (row.free_fragrances === 1 || row.free_fragrances === 2) ? row.free_fragrances : undefined,
+      freeFragrances: row.type === "diffuser" && isFreeFragranceCount(row.free_fragrances) ? row.free_fragrances : undefined,
       freeFragranceSizeMl: row.type === "diffuser" ? freeFragranceSizeMlOf(row) : undefined,
       freeFragranceEligible: row.free_fragrance_eligible,
       compatibleWith: [...(links.get(row.slug) ?? [])],

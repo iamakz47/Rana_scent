@@ -5,6 +5,7 @@ import { GOLD_HEX, scentHex } from "@/components/brand/scent-colors";
 import { ProductCard } from "@/features/catalog/components/product-card";
 import { ProductGallery } from "@/features/catalog/components/product-gallery";
 import { PurchasePanel } from "@/features/catalog/components/purchase-panel";
+import { IdealSpaces } from "@/features/catalog/components/ideal-spaces";
 import { SelectedColorSpec, VariantSelectionProvider } from "@/features/catalog/components/color-selection";
 import { fragrancesForSize, getProduct, getProductsBySlug, getRelatedProducts, listFreeFragrances, listProducts } from "@/features/catalog/queries";
 import { boxDimensionsText, formatMl, infoKeys, specRows } from "@/features/catalog/product-details";
@@ -156,6 +157,14 @@ export default async function ProductPage({ params }: PageProps<"/[lang]/product
               <div className="mt-8 border-t border-ink/10 pt-8">
                 <PurchasePanel product={product} fragrances={fragrances} />
               </div>
+
+              {product.type === "diffuser" ? (
+                <IdealSpaces
+                  spaces={product.spaces}
+                  title={dict.product.idealSpaces}
+                  labels={dict.product.idealSpaceLabels}
+                />
+              ) : null}
 
               {product.notes && (
                 <section aria-labelledby="notes-title" className="mt-10 border-t border-ink/10 pt-8">

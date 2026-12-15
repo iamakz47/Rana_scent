@@ -16,7 +16,8 @@ import { cn } from "@/lib/cn";
 import { formatMl } from "../product-details";
 import { hasColorChoice, type FreeFragrance, type Product } from "../types";
 import { Swatch, useVariantSelection } from "./color-selection";
-import { FreeFragrancePicker } from "./free-fragrance-picker";
+import { DeliveryPerk } from "./delivery-perk";
+import { FreeFragrancePicker, freeFragrancesHeading } from "./free-fragrance-picker";
 
 export function PurchasePanel({ product, fragrances = [] }: { product: Product; fragrances?: FreeFragrance[] }) {
   const { locale, dict } = useI18n();
@@ -127,12 +128,14 @@ export function PurchasePanel({ product, fragrances = [] }: { product: Product; 
       {freeCount ? (
         <section aria-label={dict.product.freeFragrances} className="space-y-3">
           <p className="text-step--1 font-medium text-gold-deep">
-            {freeCount === 1 ? dict.product.freeFragrancesOne : dict.product.freeFragrancesTwo}
+            {freeFragrancesHeading(freeCount, dict.product)}
             {product.freeFragranceSizeMl ? ` (${formatMl(product.freeFragranceSizeMl, locale)})` : ""}
           </p>
           <FreeFragrancePicker
             count={freeCount}
             fragrances={fragrances}
+            sizeMl={product.freeFragranceSizeMl}
+            devices={quantityToAdd}
             value={choices}
             onChange={(ids) => {
               setChoices(ids);
@@ -188,7 +191,9 @@ export function PurchasePanel({ product, fragrances = [] }: { product: Product; 
         <WishlistButton slug={product.slug} className="size-13" />
       </div>
 
-      <p className="text-step--1 text-ink-soft">{dict.product.deliveryNote}</p>
+      <DeliveryPerk
+        text={product.type === "diffuser" ? dict.product.deliveryDiffuser : dict.product.deliveryThreshold}
+      />
     </div>
   );
 }

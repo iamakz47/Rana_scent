@@ -15,6 +15,7 @@ import { lineKey, syncCartPrices, useCartLines } from "@/features/cart/store";
 import { formatMl } from "@/features/catalog/product-details";
 import { placeOrder, quoteCheckout, type CheckoutState, type Quote } from "./actions";
 import { governorates, normalizeKuwaitPhone } from "./schema";
+import { DEEMA_MIN_FILS } from "@/features/payments/limits";
 
 const field =
   "block w-full min-w-0 rounded-xl border border-ink/15 bg-canvas px-4 py-3 text-step-0 text-ink transition-colors placeholder:text-ink-soft/60 hover:border-ink/30 focus:border-gold-deep focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-gold-deep aria-[invalid=true]:border-[#a4493d]";
@@ -74,11 +75,15 @@ export type CheckoutPrefill = {
 
 export function CheckoutForm({
   online,
+  onlineProvider = "tap",
+  deema = false,
   cod,
   deliveryNote,
   prefill,
 }: {
   online: boolean;
+  onlineProvider?: "tap" | "maakpay";
+  deema?: boolean;
   cod: boolean;
   deliveryNote: string;
   prefill?: CheckoutPrefill | null;
@@ -97,7 +102,7 @@ export function CheckoutForm({
   const [phoneTouched, setPhoneTouched] = useState(false);
   const [codeInput, setCodeInput] = useState("");
   const [code, setCode] = useState("");
-  const [method, setMethod] = useState<"tap" | "cod">(online ? "tap" : "cod");
+  const [method, setMethod] = useState<"tap" | "deema" | "cod">(online ? "tap" : cod ? "cod" : "deema");
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [quoting, startQuote] = useTransition();
@@ -167,7 +172,12 @@ export function CheckoutForm({
     shortStock.size > 0 ||
     (governorate !== "" && !quote.delivery_available) ||
     Boolean(quote.discount_problem) ||
-    Boolean(quote.fragrance_problem);
+    Boolean(quote.fragrance_problem) ||
+    (method === "deema" && quote.total_fils < DEEMA_MIN_FILS);
+  // deema's documented minimum purchase is 1 KWD.
+  const deemaTooSmall = Boolean(quote && quote.total_fils < DEEMA_MIN_FILS);
+  // MaakPay's payment link requires the payer's email.
+  const emailRequired = method === "tap" && onlineProvider === "maakpay";
   // Prices shown come from the server quote; the cart snapshot is a fallback
   // while the first quote loads.
   const unitPrice = (variantId: string, fallback: number) =>
@@ -209,8 +219,9 @@ export function CheckoutForm({
                 placeholder="5xxx xxxx" value={phone} onChange={(e) => setPhone(e.target.value)}
                 onBlur={() => setPhoneTouched(true)} className={field} aria-invalid={phoneInvalid} />
             </Field>
-            <Field id="email" label={t.email} optional={t.optional} hint={t.emailHint} error={fieldError("email")}>
-              <input id="email" name="email" type="email" autoComplete="email" dir="ltr" maxLength={254} className={field} defaultValue={prefill?.email} />
+            <Field id="email" label={t.email} optional={emailRequired ? undefined : t.optional} hint={t.emailHint} error={fieldError("email")}>
+              <input id="email" name="email" type="email" autoComplete="email" dir="ltr" maxLength={254} className={field} defaultValue={prefill?.email}
+                required={emailRequired} />
             </Field>
           </div>
         </Section>
@@ -265,7 +276,21 @@ export function CheckoutForm({
         <Section title={t.payment}>
           <div role="radiogroup" aria-label={t.payment} className="grid gap-3">
             {online ? (
-              <PaymentOption checked={method === "tap"} onSelect={() => setMethod("tap")} title={t.payOnline} hint={t.payOnlineHint} />
+              <PaymentOption
+                checked={method === "tap"}
+                onSelect={() => setMethod("tap")}
+                title={onlineProvider === "maakpay" ? t.payOnlineMaak : t.payOnline}
+                hint={onlineProvider === "maakpay" ? t.payOnlineMaakHint : t.payOnlineHint}
+              />
+            ) : null}
+            {deema ? (
+              <PaymentOption
+                checked={method === "deema"}
+                onSelect={() => setMethod("deema")}
+                title={t.payDeema}
+                hint={deemaTooSmall ? t.deemaMinimum : t.payDeemaHint}
+                disabled={deemaTooSmall}
+              />
             ) : null}
             {cod ? (
               <PaymentOption checked={method === "cod"} onSelect={() => setMethod("cod")} title={t.cod} hint={t.codHint} />
@@ -370,6 +395,13 @@ export function CheckoutForm({
                       : formatKWD(quote.shipping_fils, locale)}
             </dd>
           </div>
+          {quote?.free_delivery === "diffuser" ? (
+            <p className="text-[0.8rem] text-[#3f5c3b]" data-testid="free-delivery-reason">{t.freeDeliveryDiffuser}</p>
+          ) : quote?.free_delivery === "threshold" ? (
+            <p className="text-[0.8rem] text-[#3f5c3b]" data-testid="free-delivery-reason">{t.freeDeliveryThreshold}</p>
+          ) : quote && quote.free_delivery_threshold_fils && quote.delivery_available && quote.shipping_fils > 0 ? (
+            <p className="text-[0.8rem] text-ink-soft" data-testid="free-delivery-reason">{t.freeDeliveryThreshold}</p>
+          ) : null}
           {quote?.delivery_days ? (
             <p className="text-[0.8rem] text-ink-soft">
               {format(t.deliveryDays, { min: quote.delivery_days.min, max: quote.delivery_days.max })}
@@ -386,7 +418,7 @@ export function CheckoutForm({
         {quoteError ? <p role="alert" className="mt-3 text-step--1 text-[#86352b]">{errorText(quoteError)}</p> : null}
 
         <Button type="submit" size="lg" className="mt-6 w-full" disabled={pending || blocked || !governorate}>
-          {pending ? t.placing : method === "tap" ? t.payNow : t.placeOrder}
+          {pending ? t.placing : method === "cod" ? t.placeOrder : t.payNow}
         </Button>
         <p className="mt-3 text-center text-[0.78rem] text-ink-soft">{t.secure}</p>
       </aside>
@@ -394,15 +426,29 @@ export function CheckoutForm({
   );
 }
 
-function PaymentOption({ checked, onSelect, title, hint }: { checked: boolean; onSelect: () => void; title: string; hint: string }) {
+function PaymentOption({
+  checked,
+  onSelect,
+  title,
+  hint,
+  disabled = false,
+}: {
+  checked: boolean;
+  onSelect: () => void;
+  title: string;
+  hint: string;
+  disabled?: boolean;
+}) {
   return (
     <button
       type="button"
       role="radio"
       aria-checked={checked}
-      onClick={onSelect}
+      aria-disabled={disabled}
+      onClick={disabled ? undefined : onSelect}
       className={cn(
         "flex w-full items-start gap-3 rounded-2xl border p-4 text-start transition-colors",
+        disabled && "cursor-not-allowed opacity-60",
         checked ? "border-gold-deep bg-gold/8" : "border-ink/15 hover:border-gold",
       )}
     >

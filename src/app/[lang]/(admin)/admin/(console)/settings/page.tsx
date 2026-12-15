@@ -10,7 +10,7 @@ import { EmailNotificationsSection, type RecentNotification } from "@/features/a
 import { getEmailHealth } from "@/features/notifications/admin-status";
 import { SettingsForm } from "@/features/admin/settings/settings-form";
 import { AdminPageHeader, Badge, Notice, Panel } from "@/features/admin/ui/primitives";
-import { getPaymentsConfig } from "@/features/payments/config";
+import { getDeemaConfig, getMaakpayConfig, getPaymentsConfig, getTapConfigForExisting, providerStatus } from "@/features/payments/config";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getAdminDictionary();
@@ -42,9 +42,18 @@ export default async function SettingsPage() {
   const providerNote =
     payments.kind === "tap" && isServiceConfigured()
       ? { tone: "success" as const, text: format(c.payments.providerReady, { mode: payments.live ? c.payments.live : c.payments.test }) }
-      : payments.kind === "mock"
-        ? { tone: "warning" as const, text: c.payments.providerMock }
-        : { tone: "gold" as const, text: c.payments.providerMissing };
+      : payments.kind === "maakpay" && isServiceConfigured()
+        ? { tone: "success" as const, text: `${c.payments.providers.maakpay}: ${payments.live ? c.payments.live : c.payments.test}` }
+        : payments.kind === "mock"
+          ? { tone: "warning" as const, text: c.payments.providerMock }
+          : { tone: "gold" as const, text: c.payments.providerMissing };
+  // Safe per-provider status (no secret values ever reach the page).
+  const providerRows = [
+    { key: "maakpay", state: providerStatus(getMaakpayConfig()), on: Boolean(data?.online_payments_enabled), active: payments.kind === "maakpay" },
+    { key: "tap", state: providerStatus(getTapConfigForExisting()), on: Boolean(data?.online_payments_enabled), active: payments.kind === "tap" },
+    { key: "deema", state: providerStatus(getDeemaConfig()), on: Boolean(data?.deema_enabled), active: false },
+    { key: "cod", state: null, on: Boolean(data?.cod_enabled), active: false },
+  ];
   const anyActive = (zones ?? []).some((z) => z.is_active && z.shipping_rates.some((r) => r.is_active));
 
   return (
@@ -57,11 +66,31 @@ export default async function SettingsPage() {
             <strong className="font-medium">{c.payments.providerStatus}: </strong>
             {providerNote.text}
           </Notice>
+          <ul className="grid gap-2 sm:grid-cols-2" data-testid="payment-provider-status">
+            {providerRows.map((row) => (
+              <li key={row.key} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-ink/10 px-4 py-3 text-step--1">
+                <span className="font-medium text-ink">{c.payments.providers[row.key]}</span>
+                <span className="flex flex-wrap items-center gap-2">
+                  {row.state ? (
+                    <Badge tone={row.state.status === "not_configured" ? "neutral" : row.state.status === "blocked" ? "warning" : "success"}>
+                      {c.payments.states[row.state.status]}
+                      {row.state.reason ? ` · ${c.payments.reasons[row.state.reason] ?? ""}` : ""}
+                    </Badge>
+                  ) : null}
+                  <Badge tone={row.on && (row.state === null || row.state.status === "sandbox" || row.state.status === "production") ? "success" : "neutral"}>
+                    {row.on ? c.payments.enabled : c.payments.disabled}
+                  </Badge>
+                  {row.active ? <Badge tone="gold">{c.payments.newPayments}</Badge> : null}
+                </span>
+              </li>
+            ))}
+          </ul>
           {data ? (
             <CheckoutSettingsForm
               values={{
                 cod_enabled: data.cod_enabled,
                 online_payments_enabled: data.online_payments_enabled,
+                deema_enabled: data.deema_enabled,
                 free_fragrance_allow_duplicates: data.free_fragrance_allow_duplicates,
                 order_expiry_minutes: data.order_expiry_minutes,
                 delivery_note_ar: data.delivery_note_ar,

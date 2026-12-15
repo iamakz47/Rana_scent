@@ -339,7 +339,7 @@ describe("two independent bottle sizes on one fragrance", () => {
     ).toBe("fragrance_unavailable");
   });
 
-  it("records the diffuser's configured size with the choice, and never the stock given away", async () => {
+  it("records the diffuser's configured size with the choice and takes it from that size's stock only", async () => {
     const both = await makeFragrance({ 170: 3, 500: 8 });
     const diffuser500 = await makeDiffuser(500);
     const before = (
@@ -369,8 +369,8 @@ describe("two independent bottle sizes on one fragrance", () => {
     expect(rows).toEqual([
       { size_ml: 500, fragrance_product_id: both.product },
     ]);
-    // The complimentary choice is a sample allowance, not a sale: it never
-    // touches the 500 ml bottle's own stock (existing, unrelated behaviour).
+    // The complimentary bottle leaves the 500 ml variant's stock; the 170 ml
+    // variant of the same fragrance is untouched.
     expect(
       (
         await service
@@ -379,7 +379,10 @@ describe("two independent bottle sizes on one fragrance", () => {
           .eq("variant_id", both.variants[500])
           .single()
       ).data!.on_hand,
-    ).toBe(before);
+    ).toBe(before - 1);
+    expect(
+      (await service.from("inventory").select("on_hand").eq("variant_id", both.variants[170]).single()).data!.on_hand,
+    ).toBe(3);
   });
 
   it("an inactive variant of either size is never eligible, even in stock", async () => {

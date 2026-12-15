@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Swatch } from "@/features/catalog/components/color-selection";
 import { FreeFragrancePicker } from "@/features/catalog/components/free-fragrance-picker";
 import { formatMl } from "@/features/catalog/product-details";
-import { fragrancesForSize, type FreeFragrance } from "@/features/catalog/types";
+import { fragrancesForSize, type FreeFragrance, type FreeFragranceCount } from "@/features/catalog/types";
 import { useI18n } from "@/i18n/client";
 import { setBundleComponentFragrances, type BundleComponentLine, type CartLine } from "./store";
 
@@ -24,13 +24,20 @@ function BundleComponentFragrances({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<string[]>(component.fragrances?.map((f) => f.id) ?? []);
   if (!component.fragrances?.length) return null;
-  const count = component.fragrances.length as 1 | 2;
+  const count = component.fragrances.length as FreeFragranceCount;
   const sized = fragrances ? fragrancesForSize(fragrances, component.freeFragranceSizeMl) : undefined;
 
   if (editing && sized) {
     return (
       <div className="mt-2 space-y-3">
-        <FreeFragrancePicker count={count} fragrances={sized} value={draft} onChange={setDraft} compact />
+        <FreeFragrancePicker
+          count={count}
+          fragrances={sized}
+          value={draft}
+          onChange={setDraft}
+          sizeMl={component.freeFragranceSizeMl}
+          compact
+        />
         <div className="flex gap-3">
           <button
             type="button"

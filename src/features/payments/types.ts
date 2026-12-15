@@ -1,5 +1,9 @@
 // Provider-neutral payment types.
 
+export type ProviderName = "tap" | "mock" | "maakpay" | "deema";
+// orders.payment_method values (cod has no provider).
+export type PaymentMethod = "tap" | "maakpay" | "deema" | "cod";
+
 export type ChargeStatus = string; // Provider status, e.g. CAPTURED, DECLINED, CANCELLED.
 
 export type CreateChargeInput = {
@@ -35,6 +39,8 @@ export type CreateRefundInput = {
   reason: string;
   orderNumber: number;
   webhookUrl: string;
+  // The captured payment's amount, so a provider can choose full vs partial.
+  paymentAmountFils?: number;
 };
 
 // A refund as reported by the provider (re-fetched, never from a webhook body).
@@ -49,7 +55,7 @@ export type VerifiedRefund = {
 };
 
 export interface PaymentProvider {
-  readonly name: "tap" | "mock";
+  readonly name: ProviderName;
   createCharge(input: CreateChargeInput): Promise<CreatedCharge>;
   retrieveCharge(chargeId: string): Promise<VerifiedCharge>;
   createRefund(input: CreateRefundInput): Promise<VerifiedRefund>;

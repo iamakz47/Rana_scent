@@ -9,6 +9,7 @@ import { bundleAvailableQuantity } from "@/features/cart/availability";
 import { QuantityStepper } from "@/features/cart/quantity-stepper";
 import { addToCart, setCartDrawerOpen, useCartLines, type BundleComponentLine } from "@/features/cart/store";
 import { fragrancesForSize, type FreeFragrance } from "@/features/catalog/types";
+import { DeliveryPerk } from "@/features/catalog/components/delivery-perk";
 import { useI18n } from "@/i18n/client";
 import { format } from "@/i18n/format";
 import { formatKWD } from "@/lib/money";
@@ -179,6 +180,9 @@ export function OfferPurchasePanel({ offer, fragrances }: { offer: Offer; fragra
             </AnimatePresence>
           </Button>
         </div>
+        <DeliveryPerk
+          text={offer.items.some((item) => item.isDiffuser) ? dict.product.deliveryDiffuser : dict.product.deliveryThreshold}
+        />
       </div>
     </div>
   );

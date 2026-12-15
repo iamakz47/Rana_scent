@@ -18,7 +18,11 @@ export const scentFamilies = [
 ] as const;
 export type ScentFamily = (typeof scentFamilies)[number];
 
-export const spaces = ["majlis", "living", "bedroom", "office", "car"] as const;
+// Stable identifiers (never translated strings) shared by the homepage space
+// finder and a diffuser's recommended spaces. Order = space finder order.
+export const spaces = ["majlis", "living", "bedroom", "office", "car", "hall", "bathroom", "small_room"] as const;
+// Display order of a diffuser's recommended spaces (product page and editor).
+export const spaceDisplayOrder = ["hall", "living", "office", "bathroom", "small_room", "bedroom", "majlis", "car"] as const;
 export type Space = (typeof spaces)[number];
 
 // A real product photo. Products without photos show a neutral "photo
@@ -63,8 +67,8 @@ export type Product = {
   // Structured device specifications (only entered values) and information sections.
   deviceSpecs?: DeviceSpecs;
   info?: InfoSections;
-  // Diffusers: free fragrance cartridges included per device (1 or 2).
-  freeFragrances?: 1 | 2;
+  // Diffusers: complimentary fragrance bottles included per device (1–4).
+  freeFragrances?: FreeFragranceCount;
   // Diffusers: the configured bottle size (ml) of those free fragrances.
   // Undefined until the owner sets it; a diffuser with freeFragrances set
   // but no configured size cannot be purchased yet.
@@ -135,7 +139,23 @@ export function defaultVariant(product: Product): ProductVariant {
 // bottle sizes it's eligible at right now. Declared here (not in ./queries,
 // which pulls in server-only catalog-loading code) so client components can
 // import `fragrancesForSize` without crossing the server/client boundary.
-export type FreeFragrance = { id: string; slug: string; name: Localized; family?: ScentFamily; sizes: number[] };
+export type FreeFragrance = {
+  id: string;
+  slug: string;
+  name: Localized;
+  family?: ScentFamily;
+  sizes: number[];
+  // Bottles in stock per size (ml → count), so a fragrance is never offered
+  // more times than can be delivered. The server re-checks at checkout.
+  stock?: Record<number, number>;
+};
+
+// Complimentary bottles per diffuser, configured by the owner (0 = none).
+export const freeFragranceCounts = [1, 2, 3, 4] as const;
+export type FreeFragranceCount = (typeof freeFragranceCounts)[number];
+export function isFreeFragranceCount(value: unknown): value is FreeFragranceCount {
+  return typeof value === "number" && (freeFragranceCounts as readonly number[]).includes(value);
+}
 
 // Narrows a catalogue of free fragrances to those eligible at one configured
 // size. A diffuser with no configured size (sizeMl undefined) has nothing

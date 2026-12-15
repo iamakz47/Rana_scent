@@ -18,7 +18,7 @@ import { getDictionary, getLocale } from "@/i18n/dictionaries";
 
 // Curated pairings for the space finder (sample merchandising). With the
 // live catalog, picks come from published products tagged with each space.
-const finderPicks: Record<Space, { device: string; refills: [string, string] }> = {
+const finderPicks: Partial<Record<Space, { device: string; refills: [string, string] }>> = {
   majlis: { device: "rana-tower", refills: ["oud-royale", "cedar-smoke"] },
   living: { device: "rana-aura", refills: ["midnight-musk", "damask-rose"] },
   bedroom: { device: "rana-mini", refills: ["midnight-musk", "white-jasmine"] },
@@ -56,6 +56,7 @@ export default async function HomePage() {
   const pickFor = async (space: Space) => {
     if (isSampleCatalog) {
       const pick = finderPicks[space];
+      if (!pick) return null;
       const [device, ...pairs] = await getProductsBySlug([pick.device, ...pick.refills]);
       return device ? { device, pairs } : null;
     }

@@ -10,8 +10,8 @@ import { isServiceConfigured } from "@/lib/supabase/service";
 import { scheduleEmailDispatch } from "@/features/notifications/dispatch";
 import { catalogStockChanged } from "@/features/catalog/invalidate";
 import { allow, clientIp } from "@/lib/rate-limit";
-import { onlinePaymentsAvailable } from "@/features/payments/config";
-import { confirmMockOutcome, startPayment } from "@/features/payments/service";
+import { deemaAvailable, onlinePaymentsAvailable } from "@/features/payments/config";
+import { confirmMockOutcome, onlineMethod, startPayment } from "@/features/payments/service";
 import { cartItemsSchema, checkoutSchema, governorates, issueToErrorKey, knownCheckoutErrors } from "./schema";
 
 export type Quote = {
@@ -26,6 +26,10 @@ export type Quote = {
   fragrance_problem: string | null;
   unavailable_count: number;
   short_stock: string[];
+  // Free-delivery rule (computed by quote_order, enforced by place_order).
+  has_diffuser?: boolean;
+  free_delivery?: "diffuser" | "threshold" | null;
+  free_delivery_threshold_fils?: number;
 };
 
 export type QuoteResult = { ok: true; quote: Quote } | { ok: false; error: string };
@@ -95,7 +99,16 @@ export async function placeOrder(_prev: CheckoutState, formData: FormData): Prom
     return { error: issueToErrorKey(issue?.path[0]), field: String(issue?.path[0] ?? "") };
   }
   const input = parsed.data;
-  if (input.payment_method === "tap" && !(onlinePaymentsAvailable() && isServiceConfigured())) {
+  // The browser's "tap" means "pay online": the server picks the provider.
+  let method: "tap" | "maakpay" | "deema" | "cod" = input.payment_method;
+  if (input.payment_method === "tap") {
+    const online = onlineMethod();
+    if (!online || !(onlinePaymentsAvailable() && isServiceConfigured())) return { error: "payment_method_unavailable" };
+    method = online;
+    // MaakPay requires the payer's email on the payment link.
+    if (online === "maakpay" && !input.email) return { error: "email_required", field: "email" };
+  }
+  if (input.payment_method === "deema" && !(deemaAvailable() && isServiceConfigured())) {
     return { error: "payment_method_unavailable" };
   }
 
@@ -111,7 +124,7 @@ export async function placeOrder(_prev: CheckoutState, formData: FormData): Prom
       customer_name: input.customer_name,
       phone: input.phone,
       email: input.email,
-      payment_method: input.payment_method,
+      payment_method: method,
       discount_code: input.discount_code,
       delivery_instructions: input.delivery_instructions,
       customer_note: input.customer_note,
@@ -137,17 +150,17 @@ export async function placeOrder(_prev: CheckoutState, formData: FormData): Prom
     number: number;
     access_token: string;
     total_fils: number;
-    payment_method: "tap" | "cod";
+    payment_method: "tap" | "maakpay" | "deema" | "cod";
     status: string;
     duplicate: boolean;
   };
   const orderPath = localePath(input.locale, `/order?n=${order.number}&t=${order.access_token}`);
   if (!order.duplicate) catalogStockChanged();
 
-  if (order.payment_method === "tap") {
+  if (order.payment_method !== "cod") {
     if (order.status !== "awaiting_payment") redirect(orderPath);
     const payment = await startPayment(order.order_id, input.locale);
-    if (!payment.ok) return { error: "payment_unavailable" };
+    if (!payment.ok) return { error: payment.reason === "declined" ? "deema_declined" : "payment_unavailable" };
     redirect(payment.paymentUrl);
   }
 

@@ -42,7 +42,14 @@ export default async function FinancePage() {
   const expenseTotal = (expenses ?? []).reduce((sum, e) => sum + e.amount_fils, 0);
   const byMethod = new Map<string, number>();
   for (const p of captured) {
-    const key = p.provider === "cod" ? t.commerce.methods.cod : (p.method ?? p.provider).toUpperCase();
+    // Grouped by provider and method, e.g. "MaakPay · KNET", "deema", "Tap · KNET".
+    const provider = t.commerce.payments.providers[p.provider] ?? p.provider.toUpperCase();
+    const key =
+      p.provider === "cod"
+        ? t.commerce.methods.cod
+        : p.provider === "deema" || !p.method
+          ? provider
+          : `${provider} · ${p.method.toUpperCase()}`;
     byMethod.set(key, (byMethod.get(key) ?? 0) + p.amount_fils);
   }
   const money = (fils: number) => formatKWD(fils, locale);

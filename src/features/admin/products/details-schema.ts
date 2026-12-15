@@ -6,12 +6,16 @@ import {
   type InfoSections,
 } from "@/features/catalog/product-details";
 
+// Complimentary bottles per diffuser as posted by the editor ("" = none).
+export type FreeCountValue = "" | "1" | "2" | "3" | "4";
+const freeCounts = ["1", "2", "3", "4"] as const;
+
 // Reads the specification, information and free-fragrance fields of the
 // product form. Empty means "not provided" (never guessed).
 type Result = {
   device_specs: DeviceSpecs;
   info_sections: InfoSections;
-  free_fragrances: "" | "1" | "2";
+  free_fragrances: FreeCountValue;
   free_fragrance_size_ml: "" | "170" | "500";
   free_fragrance_eligible: boolean;
   errors: Record<string, "freeCount" | "freeSize" | "dimensions">;
@@ -68,8 +72,8 @@ export function readProductDetails(formData: FormData, type: string): Result {
   }
 
   const free = get(formData, "free_fragrances") || "0";
-  if (!["0", "1", "2"].includes(free)) errors.free_fragrances = "freeCount";
-  const freeValue = free === "1" || free === "2" ? free : "";
+  if (free !== "0" && !(freeCounts as readonly string[]).includes(free)) errors.free_fragrances = "freeCount";
+  const freeValue: FreeCountValue = (freeCounts as readonly string[]).includes(free) ? (free as FreeCountValue) : "";
 
   // The complimentary fragrance size is required once a quantity is set
   // (diffuser only): never guessed, so an owner who hasn't configured it yet

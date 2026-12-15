@@ -4,43 +4,85 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { appOrigin } from "@/features/admin/auth/origin";
 import { dispatchEmails, scheduleEmailDispatch } from "@/features/notifications/dispatch";
 import { catalogStockChanged } from "@/features/catalog/invalidate";
-import { getPaymentsConfig } from "./config";
+import { getDeemaConfig, getMaakpayConfig, getPaymentsConfig, getTapConfigForExisting } from "./config";
+import { DeemaProvider } from "./deema";
+import { MaakpayProvider } from "./maakpay";
 import { mockProvider, type MockOutcome } from "./mock";
 import { ProviderRequestError, TapProvider } from "./tap";
-import type { PaymentProvider, VerifiedCharge, VerifiedRefund } from "./types";
+import type { PaymentProvider, ProviderName, VerifiedCharge, VerifiedRefund } from "./types";
 
+// The provider taking NEW online (card/KNET) payments.
 export function getProvider(): PaymentProvider | null {
   const config = getPaymentsConfig();
   if (config.kind === "tap") return new TapProvider(config.secretKey, config.sourceId, config.apiBase);
+  if (config.kind === "maakpay") return new MaakpayProvider(config.clientId, config.clientSecret, config.apiBase, config.endpoint);
   if (config.kind === "mock") return mockProvider;
   return null;
 }
 
-function providerFor(name: string): PaymentProvider | null {
-  const provider = getProvider();
-  return provider && provider.name === name ? provider : null;
+// The order's payment_method for a new online payment: MaakPay when it is
+// the configured provider, otherwise Tap (also used by the test provider).
+export function onlineMethod(): "maakpay" | "tap" | null {
+  const kind = getPaymentsConfig().kind;
+  if (kind === "maakpay") return "maakpay";
+  if (kind === "tap" || kind === "mock") return "tap";
+  return null;
 }
 
-type StartResult = { ok: true; paymentUrl: string } | { ok: false; reason: "unavailable" | "provider_error" };
+// Any configured provider by name, for existing payments (status checks,
+// webhooks, refunds), whichever provider takes new payments.
+export function providerFor(name: string): PaymentProvider | null {
+  if (name === "mock") return getPaymentsConfig().kind === "mock" ? mockProvider : null;
+  if (name === "tap") {
+    const config = getPaymentsConfig().kind === "tap" ? getPaymentsConfig() : getTapConfigForExisting();
+    return config.kind === "tap" ? new TapProvider(config.secretKey, config.sourceId, config.apiBase) : null;
+  }
+  if (name === "maakpay") {
+    const config = getMaakpayConfig();
+    return config.kind === "maakpay" ? new MaakpayProvider(config.clientId, config.clientSecret, config.apiBase, config.endpoint) : null;
+  }
+  if (name === "deema") {
+    const config = getDeemaConfig();
+    return config.kind === "deema" ? new DeemaProvider(config.apiKey, config.apiBase) : null;
+  }
+  return null;
+}
+
+// Provider for a new payment of an order with this payment_method.
+function providerForMethod(method: string): PaymentProvider | null {
+  if (method === "deema") return providerFor("deema");
+  if (method === "maakpay") return getPaymentsConfig().kind === "maakpay" ? getProvider() : null;
+  if (method === "tap") {
+    const provider = getProvider();
+    return provider && (provider.name === "tap" || provider.name === "mock") ? provider : null;
+  }
+  return null;
+}
+
+type StartResult = { ok: true; paymentUrl: string } | { ok: false; reason: "unavailable" | "provider_error" | "declined" };
 
 // Creates the provider charge for an order placed by place_order() and
 // attaches it to the order's open payment. Amount and order come from the
 // database, never from the browser. A second submit of the same checkout
 // (double click, refresh, back button) reuses the charge already created.
 export async function startPayment(orderId: string, locale: Locale): Promise<StartResult> {
-  const provider = getProvider();
-  if (!provider) return { ok: false, reason: "unavailable" };
   const db = createServiceClient();
   const { data: order } = await db
     .from("orders")
     .select("id, number, total_fils, customer_name, phone, email, status, payment_method, payments(provider, provider_charge_id, status)")
     .eq("id", orderId)
     .maybeSingle();
-  if (!order || order.status !== "awaiting_payment" || order.payment_method !== "tap") {
-    return { ok: false, reason: "unavailable" };
-  }
+  if (!order || order.status !== "awaiting_payment") return { ok: false, reason: "unavailable" };
+  const provider = providerForMethod(order.payment_method);
+  if (!provider) return { ok: false, reason: "unavailable" };
   const origin = await appOrigin();
-  const redirectUrl = `${origin}${localePath(locale, "/checkout/return")}`;
+  // MaakPay and deema send the customer back without our charge id, so the
+  // return URL names the order; the result is always re-checked server-side.
+  const returnPath =
+    provider.name === "maakpay" || provider.name === "deema"
+      ? `/checkout/return?provider=${provider.name}&order=${order.id}`
+      : "/checkout/return";
+  const redirectUrl = `${origin}${localePath(locale, returnPath)}`;
 
   const open = (order.payments ?? []).find((p) => p.status === "initiated" && p.provider_charge_id);
   if (open?.provider_charge_id) {
@@ -67,7 +109,7 @@ export async function startPayment(orderId: string, locale: Locale): Promise<Sta
       customer: { name: order.customer_name, phone: order.phone, email: order.email },
       locale,
       redirectUrl,
-      webhookUrl: `${origin}/api/payments/tap/webhook`,
+      webhookUrl: `${origin}/api/payments/${provider.name === "mock" ? "tap" : provider.name}/webhook`,
     });
     const { error } = await db.rpc("attach_payment_charge", {
       p_order: order.id,
@@ -76,12 +118,14 @@ export async function startPayment(orderId: string, locale: Locale): Promise<Sta
     });
     if (error) return { ok: false, reason: "provider_error" };
     return { ok: true, paymentUrl: charge.paymentUrl };
-  } catch {
+  } catch (error) {
     // No payment page was shown, so nothing can be paid: release the stock now.
     await db.rpc("abandon_unstarted_payment", { p_order: order.id });
     catalogStockChanged();
     scheduleEmailDispatch();
-    return { ok: false, reason: "provider_error" };
+    // deema answers 400 when the customer isn't eligible (limit, activation…).
+    const declined = provider.name === "deema" && error instanceof ProviderRequestError && error.status === 400;
+    return { ok: false, reason: declined ? "declined" : "provider_error" };
   }
 }
 
@@ -90,7 +134,7 @@ export type ConfirmResult = { outcome: string; orderNumber: number | null; token
 // Records a charge result the server obtained from the provider itself.
 // Event id = charge + status, so repeated webhooks/redirects are no-ops.
 export async function recordVerifiedCharge(
-  provider: "tap" | "mock",
+  provider: ProviderName,
   charge: VerifiedCharge,
   signatureValid: boolean,
 ): Promise<ConfirmResult> {
@@ -125,14 +169,50 @@ export async function recordVerifiedCharge(
 // Called on the customer's return from the payment page: re-checks the
 // charge with the provider (the redirect itself proves nothing).
 export async function confirmReturn(chargeId: string): Promise<ConfirmResult | null> {
-  const provider = getProvider();
-  if (!provider || provider.name !== "tap") return null;
+  const provider = providerFor("tap");
+  if (!provider) return null;
   try {
     const charge = await provider.retrieveCharge(chargeId);
     return await recordVerifiedCharge("tap", charge, true);
   } catch {
     return null;
   }
+}
+
+// MaakPay / deema return: the URL names our order; its latest payment with
+// that provider is re-checked with the provider.
+export async function confirmOrderReturn(providerName: "maakpay" | "deema", orderId: string): Promise<ConfirmResult | null> {
+  const provider = providerFor(providerName);
+  if (!provider || !/^[0-9a-f-]{36}$/i.test(orderId)) return null;
+  const db = createServiceClient();
+  const { data: payment } = await db
+    .from("payments")
+    .select("provider_charge_id, orders(number, access_token, locale)")
+    .eq("order_id", orderId)
+    .eq("provider", providerName)
+    .not("provider_charge_id", "is", null)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (!payment?.provider_charge_id) return null;
+  try {
+    const charge = await provider.retrieveCharge(payment.provider_charge_id);
+    if (charge.orderId && charge.orderId !== orderId) return null;
+    return await recordVerifiedCharge(providerName, charge, true);
+  } catch {
+    const order = payment.orders;
+    return order
+      ? { outcome: "pending", orderNumber: order.number, token: order.access_token, locale: order.locale === "en" ? "en" : "ar" }
+      : null;
+  }
+}
+
+// Verified provider notification about a charge: re-fetch and record.
+export async function recordChargeById(providerName: "maakpay" | "deema", chargeId: string): Promise<string> {
+  const provider = providerFor(providerName);
+  if (!provider) return "unavailable";
+  const charge = await provider.retrieveCharge(chargeId);
+  return (await recordVerifiedCharge(providerName, charge, true)).outcome;
 }
 
 // Test mode only: applies the tester's chosen outcome.
@@ -148,9 +228,10 @@ export async function confirmMockOutcome(chargeId: string, outcome: MockOutcome)
 
 export type Approval = {
   refund_id: string;
-  provider: "tap" | "mock";
+  provider: ProviderName;
   charge_id: string;
   amount_fils: number;
+  payment_amount_fils?: number;
   reason: string;
   order_number: number;
 };
@@ -187,7 +268,8 @@ export async function sendApprovedRefund(approval: Approval): Promise<"processed
       amountFils: approval.amount_fils,
       reason: approval.reason,
       orderNumber: approval.order_number,
-      webhookUrl: `${origin}/api/payments/tap/webhook`,
+      paymentAmountFils: approval.payment_amount_fils,
+      webhookUrl: `${origin}/api/payments/${provider.name === "mock" ? "tap" : provider.name}/webhook`,
     });
     const outcome = await recordRefund(approval.refund_id, refund, refund.status);
     return outcome === "processed" ? "processed" : outcome === "failed" ? "failed" : "pending";
@@ -203,6 +285,19 @@ export async function sendApprovedRefund(approval: Approval): Promise<"processed
 }
 
 // Provider refund notification (webhook): re-fetch and record.
+// Signed MaakPay refund webhook (KlickPay has no refund status API). The
+// HMAC was verified by the route; only refunds we requested are touched.
+export async function recordRefundByReference(providerRefundId: string, status: string): Promise<string> {
+  const db = createServiceClient();
+  const { data: request } = await db.from("refund_requests").select("id, amount_fils").eq("provider_refund_id", providerRefundId).maybeSingle();
+  if (!request) return "unknown_refund";
+  return recordRefund(
+    request.id,
+    { refundId: providerRefundId, chargeId: null, status, amountFils: request.amount_fils, currency: "KWD", reference: request.id, raw: {} },
+    status,
+  );
+}
+
 export async function recordRefundById(provider: "tap" | "mock", refundId: string): Promise<string> {
   const p = providerFor(provider);
   if (!p) return "unavailable";
@@ -232,7 +327,9 @@ export async function reconcilePayments(minAgeSeconds = 120): Promise<Record<str
         const charge = await provider.retrieveCharge(row.provider_id);
         await recordVerifiedCharge(provider.name, charge, true);
         counts.charges++;
-      } else if (row.refund_id) {
+      } else if (row.refund_id && (provider.name === "tap" || provider.name === "mock")) {
+        // MaakPay and deema have no refund status API: their outcomes come
+        // from the refund call itself and signed webhooks.
         const refund = await provider.retrieveRefund(row.provider_id);
         await recordRefund(row.refund_id, refund, refund.status);
         counts.refunds++;

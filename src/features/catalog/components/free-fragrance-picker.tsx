@@ -3,30 +3,51 @@
 import { useId } from "react";
 import { useI18n } from "@/i18n/client";
 import { cn } from "@/lib/cn";
-import type { FreeFragrance } from "../types";
+import type { Dictionary } from "@/i18n/dictionaries";
+import type { FreeFragrance, FreeFragranceCount } from "../types";
 
-// Free fragrance choices for one device: one or two dropdowns filled from the
-// live fragrance catalogue, under a soft caution note. The choice is a
-// preference the delivery representative confirms with the customer.
+// "Includes N free fragrances" for 1–4 bottles.
+export function freeFragrancesHeading(count: FreeFragranceCount, p: Dictionary["product"]): string {
+  return [p.freeFragrancesOne, p.freeFragrancesTwo, p.freeFragrancesThree, p.freeFragrancesFour][count - 1];
+}
+
+// How many devices' worth of a fragrance the stock covers at this size
+// (unlimited when the stock is unknown). Purchased bottles in the cart are
+// re-checked by the server, which has the final word.
+function repeatLimit(fragrance: FreeFragrance, sizeMl: number | undefined, devices: number): number {
+  const stock = sizeMl ? fragrance.stock?.[sizeMl] : undefined;
+  if (stock === undefined) return Number.POSITIVE_INFINITY;
+  return Math.floor(stock / Math.max(1, devices));
+}
+
+// Complimentary fragrance choices for one device: one dropdown per bottle
+// (1–4) filled from the live fragrance catalogue, under a soft caution note.
+// The same fragrance may be chosen more than once while its stock at the
+// configured size allows it. The choice is a preference the delivery
+// representative confirms with the customer.
 export function FreeFragrancePicker({
   count,
   fragrances,
   value,
   onChange,
+  sizeMl,
+  devices = 1,
   showErrors = false,
   compact = false,
 }: {
-  count: 1 | 2;
+  count: FreeFragranceCount;
   fragrances: FreeFragrance[];
   value: string[];
   onChange: (ids: string[]) => void;
+  sizeMl?: number;
+  devices?: number;
   showErrors?: boolean;
   compact?: boolean;
 }) {
   const { locale, dict } = useI18n();
   const p = dict.product;
   const id = useId();
-  const labels = [p.freeFirst, p.freeSecond];
+  const labels = [p.freeFirst, p.freeSecond, p.freeThird, p.freeFourth];
 
   return (
     <div className="space-y-3">
@@ -45,7 +66,7 @@ export function FreeFragrancePicker({
       {fragrances.length === 0 ? (
         <p className="text-step--1 text-[#86352b]">{p.freeUnavailable}</p>
       ) : (
-        <div className={cn("grid gap-3", count === 2 && !compact && "sm:grid-cols-2")}>
+        <div className={cn("grid gap-3", count >= 2 && !compact && "sm:grid-cols-2")}>
           {Array.from({ length: count }, (_, index) => {
             const selectId = `${id}-${index}`;
             const missing = showErrors && !value[index];
@@ -69,11 +90,16 @@ export function FreeFragrancePicker({
                   <option value="" disabled>
                     {p.chooseFragrance}
                   </option>
-                  {fragrances.map((fragrance) => (
-                    <option key={fragrance.id} value={fragrance.id}>
-                      {fragrance.name[locale]}
-                    </option>
-                  ))}
+                  {fragrances.map((fragrance) => {
+                    // Other bottles of this device already using this fragrance.
+                    const usedElsewhere = value.filter((v, i) => i !== index && i < count && v === fragrance.id).length;
+                    const full = usedElsewhere + 1 > repeatLimit(fragrance, sizeMl, devices);
+                    return (
+                      <option key={fragrance.id} value={fragrance.id} disabled={full && value[index] !== fragrance.id}>
+                        {fragrance.name[locale]}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
             );

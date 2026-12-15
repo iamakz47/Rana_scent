@@ -18,6 +18,7 @@ export function CheckoutSettingsForm({
   values: {
     cod_enabled: boolean;
     online_payments_enabled: boolean;
+    deema_enabled: boolean;
     free_fragrance_allow_duplicates: boolean;
     order_expiry_minutes: number;
     delivery_note_ar: string;
@@ -32,6 +33,7 @@ export function CheckoutSettingsForm({
       <input type="hidden" name="locale" value={locale} />
       <div className="flex flex-wrap gap-x-8 gap-y-3">
         <Checkbox name="online_payments_enabled" label={c.online} hint={c.onlineHint} defaultChecked={values.online_payments_enabled} />
+        <Checkbox name="deema_enabled" label={c.deema} hint={c.deemaHint} defaultChecked={values.deema_enabled} />
         <Checkbox name="cod_enabled" label={c.cod} defaultChecked={values.cod_enabled} />
         <Checkbox
           name="free_fragrance_allow_duplicates"

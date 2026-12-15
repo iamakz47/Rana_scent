@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getPaymentsConfig } from "./config";
+import { getDeemaConfig, getPaymentsConfig, MAAKPAY_SANDBOX_BASE, providerStatus } from "./config";
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -27,5 +27,45 @@ describe("payments config", () => {
     expect(getPaymentsConfig()).toEqual({ kind: "mock" });
     vi.stubEnv("VERCEL_ENV", "production");
     expect(getPaymentsConfig()).toEqual({ kind: "disabled", reason: "mock_in_production" });
+  });
+});
+
+describe("MaakPay and deema config", () => {
+  it("defaults MaakPay to the documented sandbox", () => {
+    vi.stubEnv("PAYMENTS_PROVIDER", "maakpay");
+    vi.stubEnv("MAAKPAY_CLIENT_ID", "");
+    expect(getPaymentsConfig()).toEqual({ kind: "disabled", reason: "not_configured" });
+    vi.stubEnv("MAAKPAY_CLIENT_ID", "cid");
+    vi.stubEnv("MAAKPAY_CLIENT_SECRET", "csecret");
+    expect(getPaymentsConfig()).toMatchObject({ kind: "maakpay", live: false, apiBase: MAAKPAY_SANDBOX_BASE, endpoint: "general-link" });
+  });
+
+  it("requires explicit authorisation and a confirmed URL for MaakPay production", () => {
+    vi.stubEnv("PAYMENTS_PROVIDER", "maakpay");
+    vi.stubEnv("MAAKPAY_CLIENT_ID", "cid");
+    vi.stubEnv("MAAKPAY_CLIENT_SECRET", "csecret");
+    vi.stubEnv("MAAKPAY_ENV", "production");
+    expect(getPaymentsConfig()).toEqual({ kind: "disabled", reason: "live_key_not_enabled" });
+    vi.stubEnv("MAAKPAY_LIVE_ENABLED", "true");
+    expect(getPaymentsConfig()).toEqual({ kind: "disabled", reason: "production_base_missing" });
+    vi.stubEnv("MAAKPAY_API_BASE", "https://api.example-confirmed.com/v3");
+    expect(getPaymentsConfig()).toMatchObject({ kind: "maakpay", live: true });
+  });
+
+  it("configures deema independently, sandbox by default", () => {
+    vi.stubEnv("DEEMA_API_KEY", "");
+    expect(getDeemaConfig()).toEqual({ kind: "disabled", reason: "not_configured" });
+    vi.stubEnv("DEEMA_API_KEY", "k");
+    expect(getDeemaConfig()).toMatchObject({ kind: "deema", live: false, apiBase: "https://sandbox-api.deema.me" });
+    vi.stubEnv("DEEMA_ENV", "production");
+    expect(getDeemaConfig()).toEqual({ kind: "disabled", reason: "live_key_not_enabled" });
+    vi.stubEnv("DEEMA_LIVE_ENABLED", "true");
+    expect(getDeemaConfig()).toMatchObject({ kind: "deema", live: true, apiBase: "https://api.deema.me" });
+  });
+
+  it("summarises status without secrets", () => {
+    expect(providerStatus({ kind: "disabled", reason: "not_configured" })).toEqual({ status: "not_configured" });
+    expect(providerStatus({ kind: "maakpay", live: false })).toEqual({ status: "sandbox" });
+    expect(providerStatus({ kind: "disabled", reason: "production_base_missing" })).toEqual({ status: "blocked", reason: "production_base_missing" });
   });
 });
