@@ -67,7 +67,11 @@ export default async function OfferPage({ params }: PageProps<"/[lang]/offers/[s
         </nav>
 
         <div className="grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:gap-16 xl:gap-24">
-          <div className="space-y-6">
+          <div
+            className="pdp-gallery space-y-6"
+            // Room under the photo for the (short) offer description.
+            style={description ? ({ "--pdp-gallery-reserve": "7.5rem" } as React.CSSProperties) : undefined}
+          >
             <div className="overflow-hidden rounded-[2rem] border border-ink/10 bg-beige">
               <ProductVisual
                 src={offer.image?.src}

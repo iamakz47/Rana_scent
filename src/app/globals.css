@@ -525,3 +525,30 @@ dialog.admin-drawer::backdrop {
     transition: none;
   }
 }
+
+/* ---------- Product detail: sticky gallery (desktop) ---------- */
+/* The gallery stays in view below the sticky header (h-20) while the details
+   column scrolls. It is a grid item, so it stops at the end of the product
+   grid and never reaches the sections or footer below. Its width is capped
+   so the whole gallery (the 4:5 photo, plus the thumbnail row when there is
+   one) fits the viewport: photos keep their ratio and are never cropped.
+   Only on desktops tall enough for that to stay comfortable; shorter screens
+   and mobile keep normal scrolling. `--pdp-gallery-reserve` leaves room for
+   anything stacked under the photo (e.g. an offer's description). */
+@media (width >= 64rem) and (height >= 37.5rem) {
+  .pdp-gallery {
+    --pdp-gallery-space: calc(100svh - 7rem - 2rem - var(--pdp-gallery-reserve, 0rem));
+    position: sticky;
+    inset-block-start: 7rem;
+    align-self: start;
+    inline-size: 100%;
+    max-inline-size: calc(var(--pdp-gallery-space) * 4 / 5);
+    margin-inline: auto;
+  }
+
+  /* Photo (1.25w) + 0.75rem gap + three square thumbnails ((w - 1.5rem) / 3)
+     + borders: about 19/12 of the width. */
+  .pdp-gallery[data-thumbs] {
+    max-inline-size: calc((var(--pdp-gallery-space) - 0.75rem) * 12 / 19);
+  }
+}
