@@ -1,5 +1,5 @@
 import { ResponsiveImage } from "@/components/brand/responsive-image";
-import type { ImageVariant } from "@/features/media/url";
+import { isCutout, type ImageVariant } from "@/features/media/url";
 import { cn } from "@/lib/cn";
 
 type Props = {
@@ -19,8 +19,11 @@ type Props = {
 // photo this renders a plain panel that says the photo is coming. A clean,
 // unadorned container — no decorative shape is drawn behind the photo.
 //
-// Photos are studio shots on white. `mix-blend-multiply` lets the white fall
-// away into the warm stage colour behind it. The wrapper paints that stage
+// Studio shots on white use `mix-blend-multiply` so the white falls away
+// into the warm stage colour behind it. Transparent cut-outs (background
+// removed, contact shadow kept as soft alpha) skip the blend: multiply would
+// also darken a white or pearl product towards beige, so they sit on the
+// stage as photographed and keep their true colour. The wrapper paints that stage
 // colour itself (bg-beige by default, override via className) so the blend
 // still works when a hover transform creates a new stacking context.
 export function ProductVisual({ src, variants, alt, sizes, pendingLabel, priority, className }: Props) {
@@ -33,7 +36,7 @@ export function ProductVisual({ src, variants, alt, sizes, pendingLabel, priorit
           alt={alt}
           sizes={sizes}
           priority={priority}
-          className="object-contain p-[7%] mix-blend-multiply"
+          className={cn("object-contain p-[7%]", !isCutout(src, variants) && "mix-blend-multiply")}
         />
       </div>
     );

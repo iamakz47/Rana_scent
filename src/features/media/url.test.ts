@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mediaUrl, mediaVariants } from "./url";
+import { isCutout, mediaUrl, mediaVariants } from "./url";
 
 const envMock = vi.hoisted(() => ({
   isSupabaseConfigured: vi.fn(() => true),
@@ -85,5 +85,22 @@ describe("mediaVariants", () => {
   it("returns no variants when Supabase isn't configured", () => {
     envMock.isSupabaseConfigured.mockReturnValue(false);
     expect(mediaVariants({ bucket: "media", path: "library/abc.jpg" }, [320], false)).toEqual([]);
+  });
+});
+
+describe("isCutout", () => {
+  it("treats a photo with PNG fallbacks (alpha upload) as a cut-out", () => {
+    const variants = mediaVariants({ bucket: "media", path: "library/abc.png" }, [320], true);
+    expect(isCutout("https://x/abc.png", variants)).toBe(true);
+  });
+
+  it("keeps opaque studio shots (JPEG fallbacks, static JPEGs) on the multiply blend", () => {
+    const variants = mediaVariants({ bucket: "media", path: "library/abc.jpg" }, [320], false);
+    expect(isCutout("https://x/abc.jpg", variants)).toBe(false);
+    expect(isCutout("/images/products/rana-tower.jpg")).toBe(false);
+  });
+
+  it("falls back to the file's own type when there are no variants", () => {
+    expect(isCutout("https://x/abc.png")).toBe(true);
   });
 });
