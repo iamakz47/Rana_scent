@@ -208,6 +208,49 @@ body {
   animation: none;
 }
 
+/* ---------- Product stage glow (fragrance refills) ---------- */
+
+/* A quiet halo in the family colour, painted inside ProductVisual's stage and
+   beneath the multiply-blended photo. Mixed towards transparent over the beige
+   stage so it stays a tint, never neon; logical and symmetric, so RTL needs
+   nothing extra. */
+.product-glow {
+  /* Eased stops (not a two-stop fade) keep the halo smooth and free of banding. */
+  background:
+    radial-gradient(
+      58% 44% at 50% 47%,
+      color-mix(in oklab, var(--glow) 42%, transparent) 0%,
+      color-mix(in oklab, var(--glow) 30%, transparent) 30%,
+      color-mix(in oklab, var(--glow) 14%, transparent) 60%,
+      color-mix(in oklab, var(--glow) 4%, transparent) 85%,
+      transparent 100%
+    ),
+    radial-gradient(
+      100% 80% at 50% 58%,
+      color-mix(in oklab, var(--glow) 12%, transparent) 0%,
+      color-mix(in oklab, var(--glow) 5%, transparent) 55%,
+      transparent 85%
+    );
+  opacity: 0.85;
+  transition:
+    opacity 900ms var(--ease-out-expo),
+    transform 1200ms var(--ease-out-expo);
+}
+
+@media (hover: hover) {
+  .group\/card:hover .product-glow,
+  .group\/card:focus-within .product-glow {
+    opacity: 1;
+  }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .group\/card:hover .product-glow,
+  .group\/card:focus-within .product-glow {
+    transform: scale(1.08);
+  }
+}
+
 /* ---------- Hero slider ---------- */
 
 .hero-slide {
