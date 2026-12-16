@@ -47,3 +47,14 @@ export function mediaVariants(
     fallback: `${base}/storage/v1/object/public/media/${prefix}-${width}.${fallbackExt}`,
   }));
 }
+
+// A transparent cut-out: a product photo whose studio background was
+// removed (alpha channel; contact shadow kept as semi-transparent shading).
+// Uploads with alpha get PNG fallbacks (see features/admin/media/process.ts),
+// so the fallback (or, without variants, the file itself) says which it is.
+// Cut-outs sit on the stage as they are; opaque studio shots on white need
+// the multiply blend to lose their white instead.
+export function isCutout(src: string, variants?: readonly ImageVariant[]): boolean {
+  const file = variants?.length ? variants[variants.length - 1].fallback : src;
+  return /\.(png|webp)(\?|$)/i.test(file);
+}
