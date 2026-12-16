@@ -55,6 +55,9 @@ const cartLineSchema = z.object({
   // Product photo for thumbnails: a site photo, or an upload in this
   // project's public media bucket. Nothing else is accepted from storage.
   image: z.string().refine(isAllowedImage).optional(),
+  // Display only: show `image` full-frame (a device photo), not on the beige
+  // stage. Optional, so lines saved before it existed still parse.
+  imageFullFrame: z.boolean().optional(),
   scentFamily: z.string().optional(),
   // Colour variants: the swatch shown next to the colour name.
   colorHex: z.string().regex(/^#[0-9A-Fa-f]{6}$/).optional(),

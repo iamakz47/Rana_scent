@@ -71,10 +71,15 @@ export function ProductCardView({
             pendingLabel={dict.common.photoComingSoon}
             priority={priority}
             glow={product.type === "refill" && product.scentFamily ? accent : undefined}
+            fullFrame={image?.fullFrame}
             sizes="(min-width: 1536px) 25vw, (min-width: 1024px) 33vw, 50vw"
+            // Square for every product type, so mixed grids line up: a
+            // full-frame (square) device photo fills it exactly, and a bottle
+            // sits on the beige stage. Full-frame photos zoom in place on
+            // hover (a lift would bare the card's edge beneath them).
             className={cn(
-              "transition-transform duration-[900ms] ease-[var(--ease-out-expo)] group-hover/card:-translate-y-2 group-hover/card:scale-[1.03] motion-reduce:transform-none",
-              size === "feature" ? "aspect-[4/5] lg:aspect-[5/6]" : "aspect-[4/5]",
+              "aspect-square transition-transform duration-[900ms] ease-[var(--ease-out-expo)] motion-reduce:transform-none",
+              image?.fullFrame ? "group-hover/card:scale-[1.04]" : "group-hover/card:-translate-y-2 group-hover/card:scale-[1.03]",
             )}
           />
         </ViewTransition>
@@ -98,13 +103,17 @@ export function ProductCardView({
 
       <div className="flex flex-1 items-start justify-between gap-3 px-1 pt-4">
         <div className="min-w-0">
-          {(product.scentFamily || sizeMl) && (
+          {product.scentFamily || sizeMl ? (
             <p className="mb-1 flex items-center gap-2 text-step--1 text-ink-soft">
               {product.scentFamily && <span aria-hidden className="h-px w-5" style={{ background: accent }} />}
               {product.scentFamily && dict.families[product.scentFamily]}
               {product.scentFamily && sizeMl ? <span aria-hidden>·</span> : null}
               {sizeMl ? formatMl(sizeMl, locale) : null}
             </p>
+          ) : (
+            // An empty line of the same height, so names and prices line up
+            // across a mixed row of fragrances and devices.
+            <p aria-hidden className="mb-1 text-step--1">&nbsp;</p>
           )}
           <h3 className={cn("font-display leading-tight text-ink", size === "feature" ? "text-step-3" : "text-step-2")}>
             <Link href={href} transitionTypes={["nav-forward"]} className="after:absolute after:inset-0 after:rounded-[1.75rem] after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-4 focus-visible:after:outline-gold-deep">

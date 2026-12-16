@@ -60,6 +60,7 @@ export function OfferItemSelector({
               alt={photo?.alt[locale] ?? item.name[locale]}
               pendingLabel={dict.common.photoComingSoon}
               sizes="112px"
+              fullFrame={photo?.fullFrame}
               className="h-full w-full"
             />
           </m.div>

@@ -48,6 +48,7 @@ export function CategoryShowcase({
           alt=""
           pendingLabel={dict.common.photoComingSoon}
           sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 72vw"
+          fullFrame={category.image?.fullFrame}
           className={zoom}
         />
       ),
@@ -59,7 +60,7 @@ export function CategoryShowcase({
       body: dict.home.offersCardBody,
       offers: true,
       visual: offerImage ? (
-        <ProductVisual src={offerImage.src} variants={offerImage.variants} alt="" pendingLabel={dict.common.photoComingSoon} sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 72vw" className={zoom} />
+        <ProductVisual src={offerImage.src} variants={offerImage.variants} alt="" pendingLabel={dict.common.photoComingSoon} sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 72vw" fullFrame={offerImage.fullFrame} className={zoom} />
       ) : (
         // No offer photo yet: a gold panel with a simple gift-bundle motif.
         <div className={cn(zoom, "relative grid place-items-center bg-[radial-gradient(120%_90%_at_50%_0%,color-mix(in_oklab,var(--color-gold)_55%,transparent),transparent_70%)]")}>
@@ -100,7 +101,7 @@ export function CategoryShowcase({
                     : "border-ink/8 bg-surface hover:border-gold/60 hover:bg-beige",
                 )}
               >
-                <div className="relative aspect-[4/5] w-full overflow-hidden rounded-[1.35rem] bg-beige sm:rounded-[1.5rem] lg:aspect-[4/5]">
+                <div className="relative aspect-square w-full overflow-hidden rounded-[1.35rem] bg-beige sm:rounded-[1.5rem]">
                   {card.visual}
                   {card.offers ? (
                     <span className="absolute start-3 top-3 rounded-full bg-gold px-3 py-1 text-[0.7rem] font-semibold text-ink shadow-sm">

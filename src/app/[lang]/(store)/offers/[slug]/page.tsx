@@ -69,6 +69,7 @@ export default async function OfferPage({ params }: PageProps<"/[lang]/offers/[s
         <div className="grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:gap-16 xl:gap-24">
           <div
             className="pdp-gallery space-y-6"
+            data-square={offer.image?.fullFrame ? "" : undefined}
             // Room under the photo for the (short) offer description.
             style={description ? ({ "--pdp-gallery-reserve": "7.5rem" } as React.CSSProperties) : undefined}
           >
@@ -80,7 +81,8 @@ export default async function OfferPage({ params }: PageProps<"/[lang]/offers/[s
                 pendingLabel={dict.common.photoComingSoon}
                 sizes="(min-width: 1024px) 55vw, 100vw"
                 priority
-                className="aspect-[4/5]"
+                fullFrame={offer.image?.fullFrame}
+                className={offer.image?.fullFrame ? "aspect-square" : "aspect-[4/5]"}
               />
             </div>
             {description ? <p className="text-step-0 text-ink-soft" data-testid="offer-description">{description}</p> : null}

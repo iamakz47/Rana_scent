@@ -95,6 +95,7 @@ export function CartDrawer() {
                     >
                       <ProductVisual
                         src={line.image}
+                        fullFrame={line.imageFullFrame}
                         alt={line.name[locale]}
                         pendingLabel={dict.common.photoComingSoon}
                         sizes="96px"

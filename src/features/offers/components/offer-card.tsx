@@ -4,6 +4,7 @@ import { Price } from "@/components/ui/price";
 import type { Dictionary } from "@/i18n/dictionaries";
 import { format } from "@/i18n/format";
 import { localePath, type Locale } from "@/i18n/config";
+import { cn } from "@/lib/cn";
 import type { Offer } from "../types";
 
 // A listing card for one offer: promotional image (or the shared "photo
@@ -29,8 +30,13 @@ export function OfferCard({ offer, locale, dict }: { offer: Offer; locale: Local
           variants={offer.image?.variants}
           alt={offer.image?.alt[locale] ?? offer.name[locale]}
           pendingLabel={dict.common.photoComingSoon}
+          fullFrame={offer.image?.fullFrame}
           sizes="(min-width: 1536px) 25vw, (min-width: 1024px) 33vw, 50vw"
-          className="aspect-[4/5] transition-transform duration-[900ms] ease-[var(--ease-out-expo)] group-hover/card:-translate-y-2 group-hover/card:scale-[1.03] motion-reduce:transform-none"
+          // Square like product cards, so offers and products line up in mixed rows.
+          className={cn(
+            "aspect-square transition-transform duration-[900ms] ease-[var(--ease-out-expo)] motion-reduce:transform-none",
+            offer.image?.fullFrame ? "group-hover/card:scale-[1.04]" : "group-hover/card:-translate-y-2 group-hover/card:scale-[1.03]",
+          )}
         />
         {offer.savingsPercent > 0 ? (
           <span

@@ -6,6 +6,7 @@ import { ProductVisual } from "@/components/brand/product-visual";
 import { useI18n } from "@/i18n/client";
 import { format } from "@/i18n/format";
 import { cn } from "@/lib/cn";
+import { scentHex } from "@/components/brand/scent-colors";
 import { variantImages, type Product } from "../types";
 import { useVariantSelection } from "./color-selection";
 
@@ -19,11 +20,16 @@ export function ProductGallery({ product }: { product: Product }) {
   const index = picked.variantId === variant.id ? Math.min(picked.index, Math.max(0, images.length - 1)) : 0;
   const setIndex = (next: number) => setPicked({ variantId: variant.id, index: next });
   const image = images[index];
+  // Device photography is square and shown full-frame, in a square frame;
+  // fragrance bottles keep the 4:5 beige stage with their family's glow.
+  const square = Boolean(images[0]?.fullFrame);
+  const glow = product.type === "refill" && product.scentFamily ? scentHex[product.scentFamily] : undefined;
 
   return (
     <div
       className="pdp-gallery space-y-3"
       data-thumbs={images.length > 1 ? "" : undefined}
+      data-square={square ? "" : undefined}
       aria-label={dict.product.gallery}
       role="group"
     >
@@ -31,7 +37,7 @@ export function ProductGallery({ product }: { product: Product }) {
         {/* Only the first image is the shared element morphing from the card. */}
         <ViewTransition name={`product-${product.slug}`} share="product-morph" default="none">
           {/* The photo being shown, for tests and debugging; stable during the fade. */}
-          <div className="relative aspect-[4/5]" data-testid="gallery-main" data-src={image?.src ?? ""}>
+          <div className={cn("relative", square ? "aspect-square" : "aspect-[4/5]")} data-testid="gallery-main" data-src={image?.src ?? ""}>
             <AnimatePresence initial={false} mode="popLayout">
               <m.div
                 key={image?.src ?? `empty-${variant.id}`}
@@ -48,6 +54,8 @@ export function ProductGallery({ product }: { product: Product }) {
                   pendingLabel={dict.common.photoComingSoon}
                   sizes="(min-width: 1024px) 55vw, 100vw"
                   priority={index === 0}
+                  fullFrame={image?.fullFrame}
+                  glow={glow}
                   className="h-full w-full"
                 />
               </m.div>
@@ -76,6 +84,7 @@ export function ProductGallery({ product }: { product: Product }) {
               alt=""
               pendingLabel={dict.common.photoComingSoon}
               sizes="20vw"
+              fullFrame={thumb.fullFrame}
               className="aspect-square"
             />
           </button>

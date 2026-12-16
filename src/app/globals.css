@@ -551,4 +551,16 @@ dialog.admin-drawer::backdrop {
   .pdp-gallery[data-thumbs] {
     max-inline-size: calc((var(--pdp-gallery-space) - 0.75rem) * 12 / 19);
   }
+
+  /* Square (full-frame device) galleries: the photo is as tall as it is
+     wide, so it alone fits at the full space; with thumbnails, photo (1w) +
+     0.75rem gap + a thumbnail row ((w - 1.5rem) / 3) is about 4/3 of the
+     width. */
+  .pdp-gallery[data-square] {
+    max-inline-size: var(--pdp-gallery-space);
+  }
+
+  .pdp-gallery[data-square][data-thumbs] {
+    max-inline-size: calc((var(--pdp-gallery-space) - 0.75rem) * 3 / 4);
+  }
 }
