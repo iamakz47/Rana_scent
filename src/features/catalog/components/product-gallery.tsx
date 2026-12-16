@@ -21,7 +21,12 @@ export function ProductGallery({ product }: { product: Product }) {
   const image = images[index];
 
   return (
-    <div className="space-y-3" aria-label={dict.product.gallery} role="group">
+    <div
+      className="pdp-gallery space-y-3"
+      data-thumbs={images.length > 1 ? "" : undefined}
+      aria-label={dict.product.gallery}
+      role="group"
+    >
       <div className="relative overflow-hidden rounded-[2rem] border border-ink/10 bg-beige">
         {/* Only the first image is the shared element morphing from the card. */}
         <ViewTransition name={`product-${product.slug}`} share="product-morph" default="none">
