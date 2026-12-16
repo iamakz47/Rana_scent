@@ -63,11 +63,6 @@ export function ProductCardView({
         aria-hidden
         className="relative block overflow-hidden rounded-[1.75rem] border border-ink/10 bg-beige transition-[border-color,box-shadow] duration-700 ease-[var(--ease-out-expo)] group-hover/card:border-[color-mix(in_oklab,var(--accent)_45%,transparent)] group-hover/card:shadow-[0_28px_60px_-34px_rgba(53,42,36,0.45)]"
       >
-        <span
-          aria-hidden
-          className="absolute inset-0 opacity-0 transition-opacity duration-700 group-hover/card:opacity-100"
-          style={{ background: "radial-gradient(70% 55% at 50% 45%, color-mix(in oklab, var(--accent) 28%, transparent), transparent 70%)" }}
-        />
         <ViewTransition name={morph ? `product-${product.slug}` : undefined} share="product-morph" default="none">
           <ProductVisual
             src={image?.src}
@@ -75,6 +70,7 @@ export function ProductCardView({
             alt={image?.alt[locale] ?? product.name[locale]}
             pendingLabel={dict.common.photoComingSoon}
             priority={priority}
+            glow={product.type === "refill" && product.scentFamily ? accent : undefined}
             sizes="(min-width: 1536px) 25vw, (min-width: 1024px) 33vw, 50vw"
             className={cn(
               "transition-transform duration-[900ms] ease-[var(--ease-out-expo)] group-hover/card:-translate-y-2 group-hover/card:scale-[1.03] motion-reduce:transform-none",
