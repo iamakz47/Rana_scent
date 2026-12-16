@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_FREE_FRAGRANCES } from "@/features/catalog/types";
 
 // Shared by the checkout form (instant feedback) and the server action.
 // The database repeats every check in place_order(); prices are never sent.
@@ -30,7 +31,7 @@ const text = (min: number, max: number) => z.string().trim().min(min).max(max);
 const bundleComponentInputSchema = z.object({
   item_product_id: z.uuid(),
   variant_id: z.uuid(),
-  fragrances: z.array(z.uuid()).max(4).optional(),
+  fragrances: z.array(z.uuid()).max(MAX_FREE_FRAGRANCES).optional(),
 });
 
 export const cartItemsSchema = z
@@ -39,7 +40,7 @@ export const cartItemsSchema = z
       variant_id: z.uuid(),
       quantity: z.number().int().min(1).max(20),
       // Free fragrance choices per device; the server checks the count.
-      fragrances: z.array(z.uuid()).max(4).optional(),
+      fragrances: z.array(z.uuid()).max(MAX_FREE_FRAGRANCES).optional(),
       bundle: z.object({ components: z.array(bundleComponentInputSchema).min(1).max(20) }).optional(),
     }),
   )

@@ -153,6 +153,9 @@ export type FreeFragrance = {
 // Complimentary bottles per diffuser, configured by the owner (0 = none).
 export const freeFragranceCounts = [1, 2, 3, 4] as const;
 export type FreeFragranceCount = (typeof freeFragranceCounts)[number];
+// Upper bound shared by the cart, checkout input and the DB check
+// (products.free_fragrances between 1 and 4).
+export const MAX_FREE_FRAGRANCES = freeFragranceCounts[freeFragranceCounts.length - 1];
 export function isFreeFragranceCount(value: unknown): value is FreeFragranceCount {
   return typeof value === "number" && (freeFragranceCounts as readonly number[]).includes(value);
 }

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { useSyncExternalStore } from "react";
 import { createPersistentStore } from "@/lib/persistent-store";
 import { multiplyFils, sumFils, type Fils } from "@/lib/money";
+import { MAX_FREE_FRAGRANCES } from "@/features/catalog/types";
 
 const localized = z.object({ ar: z.string(), en: z.string() });
 
@@ -22,7 +23,7 @@ function isAllowedImage(value: string): boolean {
 
 const fragranceChoices = z
   .array(z.object({ id: z.string().min(1).max(64), name: localized, sizeMl: z.number().int().positive().optional() }))
-  .max(2);
+  .max(MAX_FREE_FRAGRANCES);
 
 // An offer added to cart as one bundle: the line's own variantId/price are
 // the owner's flat offer price; this carries the real included products so
@@ -91,7 +92,10 @@ export function lineKey(line: Pick<CartLine, "variantId" | "fragrances" | "bundl
   return `${base}#${parts}`;
 }
 
-const cart = createPersistentStore("rana-cart-v1", z.array(cartLineSchema).max(50), []);
+// Exported for tests: what a persisted cart must satisfy to be rehydrated.
+export const persistedCartSchema = z.array(cartLineSchema).max(50);
+
+const cart = createPersistentStore("rana-cart-v1", persistedCartSchema, []);
 
 export const useCartLines = cart.useStore;
 
