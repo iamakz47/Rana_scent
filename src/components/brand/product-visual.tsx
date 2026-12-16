@@ -13,8 +13,6 @@ type Props = {
   pendingLabel: string;
   priority?: boolean;
   className?: string;
-  // A fragrance family colour (hex) to glow softly behind the bottle.
-  glow?: string;
 };
 
 // Real product photography only. There are no drawn stand-ins: without a
@@ -25,22 +23,10 @@ type Props = {
 // away into the warm stage colour behind it. The wrapper paints that stage
 // colour itself (bg-beige by default, override via className) so the blend
 // still works when a hover transform creates a new stacking context.
-//
-// `glow` paints a quiet radial halo in a fragrance family's colour inside the
-// stage, beneath the photo, so the multiply blend sits on it: the studio white
-// takes the tint while the bottle itself stays true. It brightens a little
-// when a parent `group/card` is hovered (static on touch and reduced motion).
-export function ProductVisual({ src, variants, alt, sizes, pendingLabel, priority, className, glow }: Props) {
+export function ProductVisual({ src, variants, alt, sizes, pendingLabel, priority, className }: Props) {
   if (src) {
     return (
       <div className={cn("relative overflow-hidden bg-beige", className)}>
-        {glow && (
-          <span
-            aria-hidden
-            className="product-glow pointer-events-none absolute inset-0"
-            style={{ "--glow": glow } as React.CSSProperties}
-          />
-        )}
         <ResponsiveImage
           src={src}
           variants={variants}
