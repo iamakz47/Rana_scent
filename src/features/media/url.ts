@@ -1,4 +1,5 @@
 import { getSupabaseEnv, isSupabaseConfigured } from "@/lib/env";
+import { PREVIEW_MEDIA_WIDTHS, previewMediaId } from "./preview-media";
 
 export type MediaRef = { bucket: string; path: string };
 
@@ -6,6 +7,8 @@ export type MediaRef = { bucket: string; path: string };
 // served from the public Supabase Storage bucket "media".
 export function mediaUrl(asset: MediaRef): string {
   if (asset.bucket === "static") return `/${asset.path}`;
+  const preview = previewMediaId(asset.path); // PREVIEW ONLY
+  if (preview) return `/preview-media/${preview}-2048.webp`;
   if (!isSupabaseConfigured()) return "";
   // The configured base URL may carry a trailing slash (seen on production);
   // joining it with a leading-slash path would otherwise double the slash,
@@ -36,6 +39,13 @@ export function mediaVariants(
   variantWidths: readonly number[] | null | undefined,
   hasAlpha: boolean,
 ): ImageVariant[] {
+  const preview = asset.bucket === "static" ? undefined : previewMediaId(asset.path); // PREVIEW ONLY
+  if (preview) {
+    return PREVIEW_MEDIA_WIDTHS.map((width) => {
+      const file = `/preview-media/${preview}-${width}.webp`;
+      return { width, webp: file, fallback: file };
+    });
+  }
   if (asset.bucket === "static" || !variantWidths?.length || !isSupabaseConfigured()) return [];
   const base = getSupabaseEnv().url.replace(/\/+$/, "");
   const dot = asset.path.lastIndexOf(".");
