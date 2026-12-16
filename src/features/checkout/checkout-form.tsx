@@ -309,7 +309,7 @@ export function CheckoutForm({
         <ul className="mt-5 space-y-4">
           {lines.map((line) => (
             <li key={lineKey(line)} className="flex items-center gap-3">
-              <ProductVisual src={line.image} fullFrame={line.imageFullFrame} alt={line.name[locale]} pendingLabel={dict.common.photoComingSoon}
+              <ProductVisual src={line.image} alt={line.name[locale]} pendingLabel={dict.common.photoComingSoon}
                 sizes="64px" className="size-16 shrink-0 rounded-xl bg-beige" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-ink">{line.name[locale]}</p>

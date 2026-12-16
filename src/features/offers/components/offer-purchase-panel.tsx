@@ -149,7 +149,6 @@ export function OfferPurchasePanel({ offer, fragrances }: { offer: Offer; fragra
                   variantLabel: { ar: "الحزمة", en: "Bundle" },
                   unitPriceFils: offer.priceFils,
                   ...(offer.image?.src ? { image: offer.image.src } : {}),
-                  ...(offer.image?.fullFrame ? { imageFullFrame: true } : {}),
                   bundle: { offerId: offer.id, components },
                 },
                 quantityToAdd,

@@ -15,9 +15,6 @@ type Props = {
   className?: string;
   // A fragrance family colour (hex) to glow softly behind the bottle.
   glow?: string;
-  // Show the photo edge to edge, exactly as shot (diffusers, accessories):
-  // see ProductImage.fullFrame.
-  fullFrame?: boolean;
 };
 
 // Real product photography only. There are no drawn stand-ins: without a
@@ -33,22 +30,7 @@ type Props = {
 // stage, beneath the photo, so the multiply blend sits on it: the studio white
 // takes the tint while the bottle itself stays true. It brightens a little
 // when a parent `group/card` is hovered (static on touch and reduced motion).
-//
-// `fullFrame` photos (device photography on its own studio background) skip
-// the stage entirely: no blend, no inset, no glow. The photo fills its box at
-// its own proportions (callers give these a square box, matching the square
-// photos, so nothing is cropped), keeping its true colours and shadows. White
-// sits behind it for any non-square photo.
-export function ProductVisual({ src, variants, alt, sizes, pendingLabel, priority, className, glow, fullFrame }: Props) {
-  if (src && fullFrame) {
-    return (
-      // Inline white: callers may pass a stage colour (bg-beige) in className.
-      <div className={cn("relative overflow-hidden", className)} style={{ backgroundColor: "#fff" }} data-photo="full-frame">
-        <ResponsiveImage src={src} variants={variants} alt={alt} sizes={sizes} priority={priority} className="object-contain" />
-      </div>
-    );
-  }
-
+export function ProductVisual({ src, variants, alt, sizes, pendingLabel, priority, className, glow }: Props) {
   if (src) {
     return (
       <div className={cn("relative overflow-hidden bg-beige", className)}>

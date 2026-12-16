@@ -90,25 +90,11 @@ placeholder until the file is added). Do not redesign the logo.
 
 ## Product imagery
 
-Two treatments, chosen automatically from the product type
-(`src/features/catalog/photo-treatment.ts`, no stored setting):
-
-- **Devices (diffusers, accessories): full-frame.** The photo is shown edge
-  to edge exactly as shot: studio background, shadows and colours kept, no
-  blend, no inset. Bundles, offers, categories and cart lines that reuse a
-  device photo inherit it (`ProductImage.fullFrame`).
-- **Fragrance refills: seamless stage.** `ProductVisual` renders the bottle
-  with `mix-blend-multiply` on the beige stage colour, so pure-white studio
-  backgrounds fall away into the card, with a soft glow in the scent
-  family's colour (`.product-glow`). A blended photo's wrapper must paint its
-  own stage colour (transforms and masks isolate blending).
-- Product and offer cards and category tiles are square for every type, so
-  mixed grids line up; product cards keep a one-line eyebrow (scent family or
-  an empty line) for aligned names and prices. Product pages use a square
-  gallery for full-frame photos and 4:5 for refills; the sticky desktop
-  gallery (`.pdp-gallery`, `data-square`) sizes both to fit the viewport.
-- Built-in photos in `public/images/products/` are processed (1600px,
-  compressed, near-white studio background lifted to pure white).
+- Real photos live in `public/images/products/` (processed: 1600px, compressed,
+  near-white studio background lifted to pure white). `ProductVisual` renders
+  them with `mix-blend-multiply` on a stage colour, so the white falls away
+  into the warm card. A blended photo's wrapper must paint its own stage
+  colour (transforms and masks isolate blending).
 - Without a photo, a neutral "Photo coming soon" panel shows. There are no drawn stand-ins.
 - Every product is flagged `isSample`; device specs are marked provisional
   until Rana Scent confirms them.

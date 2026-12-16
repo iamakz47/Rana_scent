@@ -72,7 +72,6 @@ export function CartView({ fragrances }: { fragrances?: FreeFragrance[] }) {
               >
                 <ProductVisual
                   src={line.image}
-                        fullFrame={line.imageFullFrame}
                   alt={line.name[locale]}
                   pendingLabel={dict.common.photoComingSoon}
                   sizes="144px"

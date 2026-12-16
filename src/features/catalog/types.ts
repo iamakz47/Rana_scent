@@ -34,10 +34,6 @@ export type ProductImage = {
   src: string;
   alt: Localized;
   variants?: ImageVariant[];
-  // Shown edge to edge as photographed (diffuser and accessory photos)
-  // instead of blended into the beige stage. Derived from product types
-  // when the catalogue loads: see ./photo-treatment.
-  fullFrame?: boolean;
 };
 
 export type ProductVariant = {
