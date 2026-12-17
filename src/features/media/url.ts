@@ -68,3 +68,30 @@ export function isCutout(src: string, variants?: readonly ImageVariant[]): boole
   const file = variants?.length ? variants[variants.length - 1].fallback : src;
   return /\.(png|webp)(\?|$)/i.test(file);
 }
+
+// Background-cleanup columns (supabase/migrations/20261217090000), read
+// defensively: rows from a database without them simply show the original.
+export type CutoutCols = { cutout_path?: string | null; cutout_widths?: number[] | null; use_cutout?: boolean };
+
+// The photo the storefront shows for an asset: its reviewed cut-out when
+// the admin chose "Use cleaned photo", otherwise the original upload.
+// Cut-out derivatives are WebP only (with alpha), so they serve as their
+// own fallback.
+export function shownMedia(
+  asset: MediaRef & { variant_widths: readonly number[] | null; has_alpha: boolean } & CutoutCols,
+): { src: string; variants: ImageVariant[] } {
+  const widths = asset.cutout_widths ?? [];
+  if (asset.bucket === "media" && asset.use_cutout && asset.cutout_path && widths.length && isSupabaseConfigured()) {
+    const cutout = { bucket: "media", path: asset.cutout_path };
+    const base = getSupabaseEnv().url.replace(/\/+$/, "");
+    const prefix = asset.cutout_path.slice(0, asset.cutout_path.lastIndexOf("."));
+    return {
+      src: mediaUrl(cutout),
+      variants: widths.map((width) => {
+        const file = `${base}/storage/v1/object/public/media/${prefix}-${width}.webp`;
+        return { width, webp: file, fallback: file };
+      }),
+    };
+  }
+  return { src: mediaUrl(asset), variants: mediaVariants(asset, asset.variant_widths, asset.has_alpha) };
+}
