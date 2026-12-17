@@ -7,6 +7,7 @@ import { useAdminI18n } from "@/features/admin/i18n/client";
 import { ActionMessage, idle, SubmitButton, type ActionResult } from "@/features/admin/ui/form";
 import { adminButton, Badge, EmptyState, Field, Select, TextInput } from "@/features/admin/ui/primitives";
 import { deleteMedia, prepareUpload, registerUpload, updateAlt } from "./actions";
+import { CutoutControls, requestCutout } from "./cutout-review";
 import { imageTypes, MAX_UPLOAD_BYTES, mediaFolders } from "./validation";
 
 export type LibraryAsset = {
@@ -20,6 +21,8 @@ export type LibraryAsset = {
   height: number | null;
   sizeBytes: number | null;
   usage: string[];
+  cutoutUrl: string | null;
+  useCutout: boolean;
 };
 
 const accept = Object.keys(imageTypes).join(",");
@@ -48,6 +51,7 @@ function Uploader() {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [folder, setFolder] = useState<string>("library");
+  const [autoClean, setAutoClean] = useState(true);
   const [messages, setMessages] = useState<ActionResult[]>([]);
   const [pending, startTransition] = useTransition();
 
@@ -62,6 +66,15 @@ function Uploader() {
         else {
           const result = await uploadOne(file, folder, locale);
           results.push({ ...result, message: `${file.name}: ${result.message ?? ""}` });
+          if (autoClean && result.status === "ok" && result.asset) {
+            setMessages([...results, { status: "ok", message: `${file.name}: ${t.media.cutout.cleaning}` }]);
+            const cleaned = await requestCutout(result.asset.id);
+            results.push(
+              cleaned
+                ? { status: "ok", message: `${file.name}: ${t.media.cutout.ready}` }
+                : { status: "error", message: `${file.name}: ${t.media.cutout.failed}` },
+            );
+          }
         }
       }
       setMessages(results);
@@ -97,6 +110,10 @@ function Uploader() {
             {pending ? t.media.uploading : t.media.upload}
           </label>
         </div>
+        <label className="flex items-center gap-2 text-[0.85rem]">
+          <input type="checkbox" checked={autoClean} onChange={(e) => setAutoClean(e.target.checked)} disabled={pending} className="size-4 accent-ink" />
+          {t.media.cutout.autoClean}
+        </label>
         <p className="text-[0.78rem] text-ink-soft sm:ms-auto sm:max-w-xs">{t.media.body}</p>
       </div>
       {messages.length ? (
@@ -124,8 +141,14 @@ function AssetCard({ asset, usageLabels }: { asset: LibraryAsset; usageLabels: R
   return (
     <li className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-ink/10 bg-canvas">
       <div className="relative bg-beige">
+        {/* Shown as the storefront shows it: the chosen cut-out as is, an
+            original studio shot blended into the beige stage. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={asset.url} alt={(locale === "ar" ? asset.altAr : asset.altEn) || ""} className="aspect-square w-full object-contain" />
+        <img
+          src={asset.useCutout && asset.cutoutUrl ? asset.cutoutUrl : asset.url}
+          alt={(locale === "ar" ? asset.altAr : asset.altEn) || ""}
+          className={"aspect-square w-full object-contain p-[7%]" + (asset.useCutout && asset.cutoutUrl ? "" : " mix-blend-multiply")}
+        />
         <div className="absolute start-2 top-2 flex flex-wrap gap-1">
           {isStatic ? <Badge tone="gold">{t.media.siteAsset}</Badge> : null}
           <Badge tone={asset.usage.length ? "success" : "neutral"}>{asset.usage.length ? t.media.inUse : t.media.unused}</Badge>
@@ -153,6 +176,14 @@ function AssetCard({ asset, usageLabels }: { asset: LibraryAsset; usageLabels: R
           </SubmitButton>
           <ActionMessage state={altState} />
         </form>
+        {isStatic ? null : (
+          <CutoutControls
+            id={asset.id}
+            originalUrl={asset.url}
+            alt={(locale === "ar" ? asset.altAr : asset.altEn) || ""}
+            cutout={{ cutoutUrl: asset.cutoutUrl, useCutout: asset.useCutout }}
+          />
+        )}
         {isStatic ? (
           <p className="mt-auto text-[0.72rem] text-ink-soft">{t.media.siteAssetHint}</p>
         ) : (

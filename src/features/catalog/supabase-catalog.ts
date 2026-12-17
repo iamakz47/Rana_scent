@@ -1,7 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { parseDeviceSpecs, parseInfoSections } from "./product-details";
 import { createPublicClient } from "@/lib/supabase/public";
-import { mediaUrl, mediaVariants } from "@/features/media/url";
+import { shownMedia, type CutoutCols } from "@/features/media/url";
 import { CATALOG_TAG } from "./cache-tags";
 import {
   isFreeFragranceCount,
@@ -27,7 +27,7 @@ type MediaAssetCols = {
   alt_en: string;
   variant_widths: number[] | null;
   has_alpha: boolean;
-};
+} & CutoutCols;
 type MediaRow = { position: number; media_assets: MediaAssetCols | null };
 
 // Columns added by the colour-variant migration are read defensively, so the
@@ -55,9 +55,8 @@ function photos(rows: MediaRow[], product: { name_ar: string; name_en: string })
     .map((m) => {
       const asset = m.media_assets!;
       return {
-        src: mediaUrl(asset),
+        ...shownMedia(asset),
         alt: { ar: asset.alt_ar || product.name_ar, en: asset.alt_en || product.name_en },
-        variants: mediaVariants(asset, asset.variant_widths, asset.has_alpha),
       };
     });
 }
@@ -78,7 +77,7 @@ export async function loadSupabaseCatalog(): Promise<CatalogData> {
          notes, specs, specs_confirmed, spaces, is_featured, is_new, position, published_at,
          device_specs, info_sections, free_fragrances, free_fragrance_eligible, free_fragrance_size_ml,
          product_variants(*, inventory(on_hand)),
-         product_media(*, media_assets(bucket, path, alt_ar, alt_en, variant_widths, has_alpha)),
+         product_media(*, media_assets(*)),
          product_scents(position, scent_families(slug)),
          product_categories(is_primary, categories(slug))`,
       )
@@ -88,7 +87,7 @@ export async function loadSupabaseCatalog(): Promise<CatalogData> {
     supabase
       .from("categories")
       .select(
-        "slug, product_type, name_ar, name_en, description_ar, description_en, position, is_visible, show_on_home, media_assets(bucket, path, alt_ar, alt_en, variant_widths, has_alpha)",
+        "slug, product_type, name_ar, name_en, description_ar, description_en, position, is_visible, show_on_home, media_assets(*)",
       )
       .eq("is_visible", true)
       .is("archived_at", null)
@@ -181,9 +180,8 @@ export async function loadSupabaseCatalog(): Promise<CatalogData> {
       description: { ar: row.description_ar, en: row.description_en },
       image: row.media_assets
         ? {
-            src: mediaUrl(row.media_assets),
+            ...shownMedia(row.media_assets as MediaAssetCols),
             alt: { ar: row.media_assets.alt_ar || row.name_ar, en: row.media_assets.alt_en || row.name_en },
-            variants: mediaVariants(row.media_assets, row.media_assets.variant_widths, row.media_assets.has_alpha),
           }
         : undefined,
       position: row.position,
