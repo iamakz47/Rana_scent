@@ -3,7 +3,6 @@
 import { useRef, useState, useTransition } from "react";
 import { cn } from "@/lib/cn";
 import { useAdminI18n } from "@/features/admin/i18n/client";
-import { requestCutout } from "@/features/admin/media/cutout-review";
 import { uploadOne } from "@/features/admin/media/media-library";
 import { imageTypes } from "@/features/admin/media/validation";
 import type { PickerAsset } from "@/features/admin/media/media-picker";
@@ -55,9 +54,6 @@ export function PhotoPicker({
         if (result.status === "ok" && result.asset) {
           onUploaded(result.asset);
           added.push(result.asset.id);
-          // Prepare a cleaned version in the background for review in the
-          // Media library; the product shows the original until then.
-          void requestCutout(result.asset.id);
         } else if (result.message) {
           setError(result.message);
         }

@@ -55,31 +55,45 @@ function Uploader() {
   const [messages, setMessages] = useState<ActionResult[]>([]);
   const [pending, startTransition] = useTransition();
 
+  const [cleaning, setCleaning] = useState(false);
+  const busy = pending || cleaning;
+
+  // Cleaning runs after the uploads, outside the upload transition, so new
+  // photos appear in the library at once and the owner can keep working.
+  // One photo is cleaned at a time to stay within the server's memory.
+  const cleanAll = async (items: Array<{ id: string; name: string }>) => {
+    setCleaning(true);
+    for (const { id, name } of items) {
+      setMessages((m) => [...m, { status: "ok", message: `${name}: ${t.media.cutout.cleaning}` }]);
+      const cleaned = await requestCutout(id);
+      setMessages((m) => [
+        ...m.slice(0, -1),
+        cleaned ? { status: "ok", message: `${name}: ${t.media.cutout.ready}` } : { status: "error", message: `${name}: ${t.media.cutout.failed}` },
+      ]);
+    }
+    setCleaning(false);
+    router.refresh();
+  };
+
   const onFiles = (files: FileList | null) => {
     if (!files?.length) return;
     const list = Array.from(files);
     startTransition(async () => {
       const results: ActionResult[] = [];
+      const uploaded: Array<{ id: string; name: string }> = [];
       for (const file of list) {
         if (!(file.type in imageTypes)) results.push({ status: "error", message: `${file.name}: ${t.media.badType}` });
         else if (file.size > MAX_UPLOAD_BYTES) results.push({ status: "error", message: `${file.name}: ${t.media.tooLarge}` });
         else {
           const result = await uploadOne(file, folder, locale);
           results.push({ ...result, message: `${file.name}: ${result.message ?? ""}` });
-          if (autoClean && result.status === "ok" && result.asset) {
-            setMessages([...results, { status: "ok", message: `${file.name}: ${t.media.cutout.cleaning}` }]);
-            const cleaned = await requestCutout(result.asset.id);
-            results.push(
-              cleaned
-                ? { status: "ok", message: `${file.name}: ${t.media.cutout.ready}` }
-                : { status: "error", message: `${file.name}: ${t.media.cutout.failed}` },
-            );
-          }
+          if (result.status === "ok" && result.asset) uploaded.push({ id: result.asset.id, name: file.name });
         }
       }
       setMessages(results);
       if (input.current) input.current.value = "";
       router.refresh();
+      if (autoClean && uploaded.length) void cleanAll(uploaded);
     });
   };
 
@@ -104,14 +118,14 @@ function Uploader() {
             multiple
             className="sr-only"
             onChange={(e) => onFiles(e.target.files)}
-            disabled={pending}
+            disabled={busy}
           />
-          <label htmlFor="media-upload" className={adminButton("primary") + (pending ? " pointer-events-none opacity-60" : " cursor-pointer")}>
+          <label htmlFor="media-upload" className={adminButton("primary") + (busy ? " pointer-events-none opacity-60" : " cursor-pointer")}>
             {pending ? t.media.uploading : t.media.upload}
           </label>
         </div>
         <label className="flex items-center gap-2 text-[0.85rem]">
-          <input type="checkbox" checked={autoClean} onChange={(e) => setAutoClean(e.target.checked)} disabled={pending} className="size-4 accent-ink" />
+          <input type="checkbox" checked={autoClean} onChange={(e) => setAutoClean(e.target.checked)} disabled={busy} className="size-4 accent-ink" />
           {t.media.cutout.autoClean}
         </label>
         <p className="text-[0.78rem] text-ink-soft sm:ms-auto sm:max-w-xs">{t.media.body}</p>

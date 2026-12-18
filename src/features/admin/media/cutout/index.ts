@@ -20,7 +20,17 @@ export type Cutout = {
 
 // Makes a transparent cut-out (product + natural contact shadow) from an
 // uploaded studio photo. The original file is not modified.
-export async function makeCutout(bytes: Uint8Array): Promise<Cutout> {
+// One cut-out at a time per server instance: each needs about 1.4 GB at its
+// peak, and the server has 2 GB. Requests that arrive together wait in line.
+let queue: Promise<unknown> = Promise.resolve();
+
+export function makeCutout(bytes: Uint8Array): Promise<Cutout> {
+  const run = queue.then(() => cutout(bytes));
+  queue = run.catch(() => undefined);
+  return run;
+}
+
+async function cutout(bytes: Uint8Array): Promise<Cutout> {
   const meta = await sharp(bytes).rotate().metadata();
   const srcW = meta.autoOrient?.width ?? meta.width ?? 0;
   const srcH = meta.autoOrient?.height ?? meta.height ?? 0;
