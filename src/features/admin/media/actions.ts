@@ -8,6 +8,7 @@ import { CATALOG_TAG, HOMEPAGE_TAG } from "@/features/catalog/cache-tags";
 import { actionDictionary, dbErrorMessage } from "@/features/admin/action-locale";
 import { authorize } from "@/features/admin/auth/dal";
 import type { ActionResult } from "@/features/admin/ui/form";
+import { cutoutFiles } from "./cutout/paths";
 import { processImage, type ProcessedImage } from "./process";
 import {
   isImageMime,
@@ -119,18 +120,32 @@ export async function registerUpload(input: {
     if (!id.success) return discard(t.common.error, derivativePaths);
     const { data: old } = await supabase
       .from("media_assets")
-      .select("bucket, path, variant_widths, has_alpha")
+      .select("bucket, path, variant_widths, has_alpha, cutout_path, cutout_widths")
       .eq("id", id.data)
       .maybeSingle();
     if (!old || old.bucket !== "media") return discard(t.media.siteAssetHint, derivativePaths);
+    // A cut-out belongs to the photo it was made from: a replacement starts
+    // without one (and shows as uploaded) until it is cleaned and reviewed.
     const { error } = await supabase
       .from("media_assets")
-      .update({ path: input.path, mime_type: mime, size_bytes: bytes.byteLength, width, height, variant_widths: variantWidths, has_alpha: hasAlpha })
+      .update({
+        path: input.path,
+        mime_type: mime,
+        size_bytes: bytes.byteLength,
+        width,
+        height,
+        variant_widths: variantWidths,
+        has_alpha: hasAlpha,
+        cutout_path: null,
+        cutout_widths: null,
+        use_cutout: false,
+      })
       .eq("id", id.data);
     if (error) return discard(dbErrorMessage(error, t), derivativePaths);
     const oldFallbackExt = old.has_alpha ? "png" : "jpg";
     const oldDerivatives = (old.variant_widths ?? []).flatMap((w) => [variantPath(old.path, w, "webp"), variantPath(old.path, w, oldFallbackExt)]);
-    await storage.remove([old.path, ...oldDerivatives]);
+    const oldCutout = old.cutout_path ? cutoutFiles(old.cutout_path, old.cutout_widths ?? []) : [];
+    await storage.remove([old.path, ...oldDerivatives, ...oldCutout]);
   } else {
     const { data: created, error } = await supabase.from("media_assets").insert({
       bucket: "media",
@@ -184,7 +199,11 @@ export async function deleteMedia(_prev: ActionResult, formData: FormData): Prom
   const supabase = await createClient();
   const { data: usage } = await supabase.rpc("media_usage", { target: id.data });
   if ((usage ?? []).length > 0) return { status: "error", message: t.media.inUseCannotDelete };
-  const { data: asset } = await supabase.from("media_assets").select("bucket, path, variant_widths, has_alpha").eq("id", id.data).maybeSingle();
+  const { data: asset } = await supabase
+    .from("media_assets")
+    .select("bucket, path, variant_widths, has_alpha, cutout_path, cutout_widths")
+    .eq("id", id.data)
+    .maybeSingle();
   if (!asset) return { status: "error", message: t.common.error };
   if (asset.bucket !== "media") return { status: "error", message: t.media.siteAssetHint };
   // Row first: foreign keys refuse the delete if anything still uses it.
@@ -193,6 +212,27 @@ export async function deleteMedia(_prev: ActionResult, formData: FormData): Prom
     return { status: "error", message: error.code === "23503" ? t.media.inUseCannotDelete : dbErrorMessage(error, t) };
   }
   const derivatives = derivativePaths(asset.path, asset.variant_widths ?? [], asset.has_alpha);
-  await supabase.storage.from("media").remove([asset.path, ...derivatives]);
+  const cutout = asset.cutout_path ? cutoutFiles(asset.cutout_path, asset.cutout_widths ?? []) : [];
+  await supabase.storage.from("media").remove([asset.path, ...derivatives, ...cutout]);
   return { status: "ok", message: t.media.deletedOk };
+}
+
+// The admin's review choice for a cleaned photo: show the cut-out on the
+// site, or keep showing the original upload (the cut-out stays available
+// to switch to later).
+export async function chooseCutout(input: { locale: string; id: string; use: boolean }): Promise<ActionResult> {
+  const form = new FormData();
+  form.set("locale", input.locale);
+  const t = actionDictionary(form);
+  if (!(await authorize("media.write"))) return { status: "error", message: t.common.noPermissionAction };
+  const id = z.uuid().safeParse(input.id);
+  if (!id.success) return { status: "error", message: t.common.error };
+  const supabase = await createClient();
+  const { data: asset } = await supabase.from("media_assets").select("cutout_path").eq("id", id.data).maybeSingle();
+  if (!asset || (input.use && !asset.cutout_path)) return { status: "error", message: t.common.error };
+  const { error } = await supabase.from("media_assets").update({ use_cutout: input.use }).eq("id", id.data);
+  if (error) return { status: "error", message: dbErrorMessage(error, t) };
+  updateTag(CATALOG_TAG);
+  updateTag(HOMEPAGE_TAG);
+  return { status: "ok", message: input.use ? t.media.cutout.usingCleaned : t.media.cutout.usingOriginal };
 }

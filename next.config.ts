@@ -26,6 +26,28 @@ const nextConfig: NextConfig = {
     unoptimized: true,
   },
   partialPrefetching: true,
+  // Background cleanup (features/admin/media/cutout) runs IS-Net with the
+  // native ONNX Runtime. Keep it out of the bundler, and ship only its Linux
+  // x64 CPU library: the GPU providers alone are ~285 MB, over Vercel's
+  // 250 MB function limit, and are never used there.
+  serverExternalPackages: ["onnxruntime-node"],
+  outputFileTracingIncludes: {
+    // Loaded by the native binding as a shared library, which the file
+    // tracer can't see.
+    "/api/admin/media/cutout": [
+      "./node_modules/onnxruntime-node/bin/napi-v*/linux/x64/libonnxruntime.so.1",
+      "./node_modules/onnxruntime-node/bin/napi-v*/linux/x64/libonnxruntime_providers_shared.so",
+    ],
+  },
+  outputFileTracingExcludes: {
+    "*": [
+      "node_modules/onnxruntime-node/bin/napi-v*/darwin/**",
+      "node_modules/onnxruntime-node/bin/napi-v*/win32/**",
+      "node_modules/onnxruntime-node/bin/napi-v*/linux/arm64/**",
+      "node_modules/onnxruntime-node/bin/napi-v*/linux/x64/libonnxruntime_providers_cuda.so",
+      "node_modules/onnxruntime-node/bin/napi-v*/linux/x64/libonnxruntime_providers_tensorrt.so",
+    ],
+  },
   poweredByHeader: false,
   async headers() {
     return [

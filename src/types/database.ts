@@ -906,6 +906,8 @@ export type Database = {
           bucket: string
           created_at: string
           created_by: string | null
+          cutout_path: string | null
+          cutout_widths: number[] | null
           has_alpha: boolean
           height: number | null
           id: string
@@ -913,6 +915,7 @@ export type Database = {
           path: string
           size_bytes: number | null
           updated_at: string
+          use_cutout: boolean
           variant_widths: number[] | null
           width: number | null
         }
@@ -923,6 +926,8 @@ export type Database = {
           bucket: string
           created_at?: string
           created_by?: string | null
+          cutout_path?: string | null
+          cutout_widths?: number[] | null
           has_alpha?: boolean
           height?: number | null
           id?: string
@@ -930,6 +935,7 @@ export type Database = {
           path: string
           size_bytes?: number | null
           updated_at?: string
+          use_cutout?: boolean
           variant_widths?: number[] | null
           width?: number | null
         }
@@ -939,6 +945,8 @@ export type Database = {
           bucket?: string
           created_at?: string
           created_by?: string | null
+          cutout_path?: string | null
+          cutout_widths?: number[] | null
           has_alpha?: boolean
           height?: number | null
           id?: string
@@ -946,6 +954,7 @@ export type Database = {
           path?: string
           size_bytes?: number | null
           updated_at?: string
+          use_cutout?: boolean
           variant_widths?: number[] | null
           width?: number | null
         }

@@ -47,6 +47,8 @@ export default async function MediaPage() {
     height: a.height,
     sizeBytes: a.size_bytes,
     usage: usage.get(a.id) ?? [],
+    cutoutUrl: a.cutout_path ? mediaUrl({ bucket: "media", path: a.cutout_path }) : null,
+    useCutout: a.use_cutout,
   }));
 
   return (
