@@ -429,7 +429,7 @@ export function OfferEditor({
         </Panel>
 
         <Panel title={c.sections.image}>
-          <PhotoPicker value={media} onChange={(ids) => setMedia(ids.slice(-1))} library={library} onUploaded={addToLibrary} label={c.image} testId="offer-image" />
+          <PhotoPicker value={media} onChange={(ids) => setMedia(ids.slice(-1))} library={library} onUploaded={addToLibrary} label={c.image} testId="offer-image" single />
         </Panel>
 
         <details open={advancedOpen} onToggle={(e) => setAdvancedOpen(e.currentTarget.open)} className="rounded-2xl border border-ink/10 bg-canvas">

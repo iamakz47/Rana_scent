@@ -20,6 +20,7 @@ export function PhotoPicker({
   onUploaded,
   label,
   testId,
+  single = false,
 }: {
   value: string[];
   onChange: (ids: string[]) => void;
@@ -27,6 +28,8 @@ export function PhotoPicker({
   onUploaded: (asset: PickerAsset) => void;
   label: string;
   testId?: string;
+  // One photo only (e.g. an offer's cover): the library window selects one.
+  single?: boolean;
 }) {
   const { locale, t } = useAdminI18n();
   const c = t.p6;
@@ -124,7 +127,7 @@ export function PhotoPicker({
         onClose={() => setBrowsing(false)}
         library={library}
         selected={shown}
-        multiple
+        multiple={!single}
         onConfirm={onChange}
         title={`${c.chooseFromLibrary} · ${label}`}
       />
