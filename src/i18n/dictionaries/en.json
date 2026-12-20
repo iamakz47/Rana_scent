@@ -500,6 +500,7 @@
     "emptyBody": "Add something you love, then come back to check out.",
     "unavailableTitle": "Checkout opens soon",
     "unavailableBody": "Online ordering will open as soon as our catalogue and payments are live.",
+    "testMode": "Test mode: you are signed in as staff and checkout is open to testers only. Online payment uses the MaakPay sandbox, so no real money is taken. Pay with the KNET test card.",
     "backToCart": "Back to cart",
     "errors": {
       "generic": "Something went wrong. Please try again.",

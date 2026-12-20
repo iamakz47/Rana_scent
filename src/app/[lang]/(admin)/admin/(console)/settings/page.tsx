@@ -5,7 +5,8 @@ import { isServiceConfigured } from "@/lib/supabase/service";
 import { requireStaff } from "@/features/admin/auth/dal";
 import { filsToKwdInput } from "@/features/admin/format";
 import { getAdminDictionary } from "@/features/admin/i18n";
-import { CheckoutSettingsForm, RateForm, ZoneForm } from "@/features/admin/settings/commerce-forms";
+import { CheckoutSettingsForm, MaakpayWebhookForm, RateForm, ZoneForm } from "@/features/admin/settings/commerce-forms";
+import { MaakpayProvider } from "@/features/payments/maakpay";
 import { EmailNotificationsSection, type RecentNotification } from "@/features/admin/notifications/panel";
 import { getEmailHealth } from "@/features/notifications/admin-status";
 import { SettingsForm } from "@/features/admin/settings/settings-form";
@@ -54,6 +55,12 @@ export default async function SettingsPage() {
     { key: "deema", state: providerStatus(getDeemaConfig()), on: Boolean(data?.deema_enabled), active: false },
     { key: "cod", state: null, on: Boolean(data?.cod_enabled), active: false },
   ];
+  // What KlickPay has on file for our webhook (read-only; never the secret).
+  const maakpay = getMaakpayConfig();
+  const webhookStatus =
+    maakpay.kind === "maakpay"
+      ? await new MaakpayProvider(maakpay.credentials, maakpay.apiBase, maakpay.endpoint).webhookConfig().catch(() => null)
+      : undefined;
   const anyActive = (zones ?? []).some((z) => z.is_active && z.shipping_rates.some((r) => r.is_active));
 
   return (
@@ -85,6 +92,7 @@ export default async function SettingsPage() {
               </li>
             ))}
           </ul>
+          {webhookStatus !== undefined ? <MaakpayWebhookForm status={webhookStatus} /> : null}
           {data ? (
             <CheckoutSettingsForm
               values={{

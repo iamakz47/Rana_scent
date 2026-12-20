@@ -34,10 +34,31 @@ describe("MaakPay and deema config", () => {
   it("defaults MaakPay to the documented sandbox", () => {
     vi.stubEnv("PAYMENTS_PROVIDER", "maakpay");
     vi.stubEnv("MAAKPAY_CLIENT_ID", "");
+    vi.stubEnv("MAAKPAY_ACCESS_TOKEN", "");
     expect(getPaymentsConfig()).toEqual({ kind: "disabled", reason: "not_configured" });
     vi.stubEnv("MAAKPAY_CLIENT_ID", "cid");
     vi.stubEnv("MAAKPAY_CLIENT_SECRET", "csecret");
     expect(getPaymentsConfig()).toMatchObject({ kind: "maakpay", live: false, apiBase: MAAKPAY_SANDBOX_BASE, endpoint: "general-link" });
+  });
+
+  it("accepts a dashboard web access token instead of client-id / client-secret", () => {
+    vi.stubEnv("PAYMENTS_PROVIDER", "maakpay");
+    vi.stubEnv("MAAKPAY_CLIENT_ID", "");
+    vi.stubEnv("MAAKPAY_CLIENT_SECRET", "");
+    vi.stubEnv("MAAKPAY_ACCESS_TOKEN", "  web-token  ");
+    expect(getPaymentsConfig()).toMatchObject({ kind: "maakpay", live: false, credentials: { accessToken: "web-token" } });
+    // A half-configured pair does not count; the token is used.
+    vi.stubEnv("MAAKPAY_CLIENT_ID", "cid");
+    expect(getPaymentsConfig()).toMatchObject({ credentials: { accessToken: "web-token" } });
+    // A complete pair wins (short-lived tokens).
+    vi.stubEnv("MAAKPAY_CLIENT_SECRET", "csecret");
+    expect(getPaymentsConfig()).toMatchObject({ credentials: { clientId: "cid", clientSecret: "csecret" } });
+    // The token does not bypass the production locks.
+    vi.stubEnv("MAAKPAY_CLIENT_ID", "");
+    vi.stubEnv("MAAKPAY_ENV", "production");
+    expect(getPaymentsConfig()).toEqual({ kind: "disabled", reason: "live_key_not_enabled" });
+    vi.stubEnv("MAAKPAY_LIVE_ENABLED", "true");
+    expect(getPaymentsConfig()).toEqual({ kind: "disabled", reason: "production_base_missing" });
   });
 
   it("requires explicit authorisation and a confirmed URL for MaakPay production", () => {

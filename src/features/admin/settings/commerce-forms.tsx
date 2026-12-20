@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { useAdminI18n } from "@/features/admin/i18n/client";
 import { ActionMessage, idle, SubmitButton, type ActionResult } from "@/features/admin/ui/form";
 import { BilingualFields, Checkbox, Field, TextArea, TextInput } from "@/features/admin/ui/primitives";
-import { saveCheckoutSettings, saveRate, saveZone } from "./commerce-actions";
+import { registerMaakpayWebhook, saveCheckoutSettings, saveRate, saveZone } from "./commerce-actions";
 
 const governorates = ["capital", "hawalli", "farwaniya", "ahmadi", "jahra", "mubarak_al_kabeer"] as const;
 const governorateNames = {
@@ -54,6 +54,27 @@ export function CheckoutSettingsForm({
       />
       <div className="flex flex-wrap items-center gap-3">
         <SubmitButton size="sm">{t.common.save}</SubmitButton>
+        <ActionMessage state={state} />
+      </div>
+    </form>
+  );
+}
+
+// Shown when MaakPay is configured: registers this site's webhook with KlickPay.
+export function MaakpayWebhookForm({ status }: { status: { configured: boolean; url: string | null; active: boolean } | null }) {
+  const { locale, t } = useAdminI18n();
+  const c = t.commerce.payments;
+  const [state, action] = useActionState<ActionResult, FormData>(registerMaakpayWebhook, idle);
+  return (
+    <form action={action} className="space-y-2 rounded-2xl border border-ink/10 px-4 py-3" data-testid="maakpay-webhook">
+      <input type="hidden" name="locale" value={locale} />
+      <p className="text-step--1 font-medium text-ink">{c.webhookTitle}</p>
+      <p className="text-step--1 text-ink-soft">
+        {status === null ? c.webhookUnknown : status.configured ? `${status.active ? c.webhookActive : c.webhookInactive}: ` : c.webhookNone}
+        {status?.url ? <span dir="ltr">{status.url}</span> : null}
+      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <SubmitButton size="sm">{c.webhookRegister}</SubmitButton>
         <ActionMessage state={state} />
       </div>
     </form>

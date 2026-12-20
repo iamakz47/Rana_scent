@@ -15,6 +15,7 @@ import { accountsEnabled } from "@/features/account/config";
 import { getCustomer } from "@/features/account/dal";
 import { deemaAvailable, onlinePaymentsAvailable } from "@/features/payments/config";
 import { onlineMethod } from "@/features/payments/service";
+import { checkoutTester } from "@/features/checkout/testers";
 
 export async function generateMetadata(): Promise<Metadata> {
   const dict = await getDictionary();
@@ -40,6 +41,13 @@ async function Checkout() {
     // deema shows only when the owner enabled it AND its credentials are set.
     deema = Boolean(data?.deema_enabled) && deemaAvailable() && isServiceConfigured();
     deliveryNote = (locale === "ar" ? data?.delivery_note_ar : data?.delivery_note_en) ?? "";
+  }
+  // Testers-only mode: everyone but signed-in staff sees "unavailable".
+  const gate = await checkoutTester();
+  if (!gate.allowed) {
+    online = false;
+    cod = false;
+    deema = false;
   }
   if (!online && !cod && !deema) {
     return (
@@ -73,14 +81,21 @@ async function Checkout() {
     };
   }
   return (
-    <CheckoutForm
+    <>
+      {gate.tester ? (
+        <p role="status" data-testid="checkout-test-mode" className="mb-6 rounded-2xl border border-gold/40 bg-gold/8 px-4 py-3 text-step--1 text-ink">
+          {dict.checkout.testMode}
+        </p>
+      ) : null}
+      <CheckoutForm
       online={online}
       onlineProvider={online && onlineMethod() === "maakpay" ? "maakpay" : "tap"}
       deema={deema}
       cod={cod}
       deliveryNote={deliveryNote}
       prefill={prefill}
-    />
+      />
+    </>
   );
 }
 

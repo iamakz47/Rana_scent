@@ -509,6 +509,10 @@ export const adminEn = {
       deliveryNote: "Delivery note shown at checkout", saved: "Checkout settings saved.",
       providerStatus: "Payment provider", providerReady: "Tap is configured ({mode}).", providerMock: "Test provider active (no real payments).",
       providerMissing: "Not configured: online payment is hidden at checkout.", test: "test mode", live: "live mode",
+      webhookTitle: "MaakPay webhook", webhookRegister: "Register webhook with MaakPay", webhookSaved: "Webhook registered with MaakPay.",
+      webhookFailed: "MaakPay refused the webhook settings", webhookMissing: "Set MAAKPAY_WEBHOOK_SECRET on the server first.",
+      webhookHttps: "The site address must use HTTPS.", webhookActive: "Registered and active", webhookInactive: "Registered, inactive",
+      webhookNone: "Not registered yet.", webhookUnknown: "Status unavailable.",
     },
     finance: {
       title: "Finance", body: "Figures come only from captured payments and recorded expenses.",

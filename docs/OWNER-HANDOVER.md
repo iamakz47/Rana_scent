@@ -215,34 +215,46 @@ Tick in order. Nothing here requires a developer except where marked.
 - Already done: database migrations, scheduler secrets in Vault and the
   per-minute scheduler (Supabase Cron) are live.
 
-**D. MaakPay (online payment)** — code ready, not verified with real credentials.
-The public documentation (v0.6) publishes **no** test credentials: every value
-is a placeholder, and its Postman collection and sample files say "Coming soon".
-The staging API (`api.staging.klick-pay.com/v3`) is live and rejects unknown
-credentials (checked 2026-12-20).
-- [ ] Merchant account in the company's name. Ask KlickPay / MaakPay, in one email, for:
-  1. **Staging** `client-id` and `client-secret` for a staging merchant account,
-     with the payment methods you want enabled (KNET, cards/MPGS, Apple Pay,
-     Google Pay, Samsung Pay) and the general-link page turned on.
-  2. A **declined / failed KNET test card**. The docs list only the success card.
-  3. The **MPGS test cards and 3-DS values** that work on *their* staging gateway.
-  4. A **sample `POST /payments/status` answer for a paid card (MPGS) payment**
-     and for a cancelled / unpaid link. The docs show only a paid KNET answer.
-  5. **Access-token lifetime** and how `POST /auth/renew` is called (its body is
-     not documented).
-  6. Whether the staging **wallet can be funded** so refunds can be tested, or
-     whether they will run a refund test with us.
-  7. The **Postman collection** once it is published.
-  8. In writing, the **production API base URL** (it is not published).
-- [ ] Vercel variables on **Preview** only: `PAYMENTS_PROVIDER=maakpay`,
-      `MAAKPAY_CLIENT_ID`, `MAAKPAY_CLIENT_SECRET`, `MAAKPAY_WEBHOOK_SECRET`
-      (a long random value you choose), `MAAKPAY_ENV=sandbox`.
-- [ ] Developer registers the webhook with KlickPay (`POST /webhooks/config`):
-      URL `https://<domain>/api/payments/maakpay/webhook`, `secret_key` = the
-      `MAAKPAY_WEBHOOK_SECRET` value, all 8 events. Customers return to
-      `https://<domain>/<ar|en>/checkout/return` (set automatically per payment).
-- [ ] Developer runs sandbox KNET (test card 888888 0000000001, 09/2030, PIN 0000),
-      a declined payment and a refund on a preview deployment.
+**D. MaakPay (online payment)**: verified on the KlickPay **staging** gateway (sandbox,
+no real money) on 2026-12-20, using a staging **Web Access Token** from
+`merchant.staging.klick-pay.com` (Settings → Web Access Token). Either credential
+works: `MAAKPAY_ACCESS_TOKEN`, or `MAAKPAY_CLIENT_ID` + `MAAKPAY_CLIENT_SECRET`
+(the pair wins when both are set). Server-side variables only.
+
+What the staging tests showed (KNET test card 8888 8800 0000 0001, 09/30, PIN 0000):
+- Paid, cancelled (KNET **Cancel** button), retry after cancel, duplicate returns
+  and duplicate/forged webhooks all behave correctly; stock is deducted on order and
+  restored on cancel or expiry (30 min; also cleared whenever an order is placed).
+- The sandbox **cannot simulate a decline**: a wrong PIN or card number is still paid.
+  An invalid expiry keeps the shopper on the KNET page; the order stays awaiting
+  payment and can still be paid there.
+- Payment links are **one-time**: a retry is a new order.
+- Use the default `general-link` endpoint. `/payments/knet` links report "declined"
+  before the shopper pays, so `MAAKPAY_PAYMENT_ENDPOINT=knet` must not be used.
+- KlickPay only redirects shoppers back to **https** sites. If the return fails,
+  KNET may auto-reverse the payment while KlickPay still reports it paid; a later
+  refund then fails with "prior auto-reversal". Never test with an http return URL.
+- **Refunds: one refund per payment.** Refund the whole intended amount in one
+  request; a second request is rejected (shown as failed, nothing refunded).
+  A partial refund must leave enough to cover KlickPay's fees. Without wallet
+  balance a refund is accepted as *pending collection* (shown as "with provider").
+
+- [ ] Merchant account in the company's name. Still to ask KlickPay / MaakPay:
+  1. A **declined KNET test card** (the sandbox accepts every card).
+  2. The **MPGS test cards and 3-DS values** for their staging gateway.
+  3. In writing, the **production API base URL** (it is not published).
+  4. The production Web Access Token or client credentials (only when going live).
+- [ ] **Testers-only sandbox checkout on the live site** (owner authorised 2026-12-20).
+      Vercel → Environment Variables → **Production**: `PAYMENTS_PROVIDER=maakpay`,
+      `MAAKPAY_ENV=sandbox`, `MAAKPAY_ACCESS_TOKEN=<staging web token>`,
+      `MAAKPAY_WEBHOOK_SECRET=<long random value>`, `CHECKOUT_TESTERS_ONLY=true`;
+      redeploy. With a sandbox provider on Production, checkout is automatically
+      limited to signed-in staff, and each order gets a "TEST ORDER" note.
+      Customers see "Checkout opens soon". Deema and cash on delivery stay off.
+- [ ] Admin → Settings → **Register webhook with MaakPay** (registers
+      `https://<site>/api/payments/maakpay/webhook` with all 8 events).
+- [ ] After testing: developer removes test orders and restores stock; switch online
+      payment off and remove the sandbox variables before launch.
 - [ ] Live (only after your written approval): `MAAKPAY_ENV=production`,
       `MAAKPAY_API_BASE=<URL confirmed by KlickPay>`, `MAAKPAY_LIVE_ENABLED=true`
       and production keys on Production, then switch on online payment.
