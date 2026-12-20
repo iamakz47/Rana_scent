@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { localePath } from "@/i18n/config";
 import { readableOn, scentHex } from "@/components/brand/scent-colors";
 import { cn } from "@/lib/cn";
@@ -849,6 +849,37 @@ export function ProductEditor({
     Boolean(state.fieldErrors?.slug),
   );
   const [freeCount, setFreeCount] = useState(values.free_fragrances || "0");
+  // Missing before the complimentary size became required: saving is refused
+  // until it's chosen, so say so up front instead of only after Save.
+  const needsFreeSize = Boolean(values.id) && type === "diffuser" && freeCount !== "0" && !values.free_fragrance_size_ml;
+
+  // After a refused save, bring the first field to fix into view (opening
+  // Advanced settings when it's in there) so it's never off-screen.
+  useEffect(() => {
+    if (state.status !== "error" || !state.fieldErrors) return;
+    const order: [string, string][] = [
+      ["name_ar", "#name_ar"],
+      ["category_id", "#category_id"],
+      ["variants", "#section-price"],
+      ["media", "#section-photos"],
+      ["dimensions", "#length_cm"],
+      ["free_fragrances", "#free_fragrances"],
+      ["free_fragrance_size_ml", "#free_fragrance_size_ml"],
+      ["slug", "#slug"],
+      ["specs", "#specs_ar"],
+    ];
+    const hit = order.find(([key]) => state.fieldErrors?.[key]);
+    if (!hit) return;
+    requestAnimationFrame(() => {
+      const target = document.querySelector<HTMLElement>(hit[1]);
+      if (!target) return;
+      // Opening <details> fires onToggle, which keeps advancedOpen in step.
+      const folded = target.closest("details");
+      if (folded) folded.open = true;
+      target.scrollIntoView({ block: "center", behavior: "smooth" });
+      if (target.matches("input, select, textarea")) target.focus({ preventScroll: true });
+    });
+  }, [state]);
 
   const patch = (key: string, change: Partial<VariantValue>) =>
     setVariants((current) =>
@@ -998,6 +1029,13 @@ export function ProductEditor({
           </Notice>
         ) : null}
         {duplicated ? <Notice tone="gold">{c.duplicated}</Notice> : null}
+        {needsFreeSize ? (
+          <Notice tone="gold">
+            <a href="#section-free" className="underline underline-offset-4">
+              {t.saveErrors.freeSize}
+            </a>
+          </Notice>
+        ) : null}
 
         {/* 1. Basic information */}
         <Panel title={c.sections.basic}>
@@ -1063,7 +1101,7 @@ export function ProductEditor({
         </Panel>
 
         {/* 2. Price & stock */}
-        <Panel title={c.sections.price}>
+        <Panel title={c.sections.price} id="section-price">
           {colorMode ? (
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={c.price} htmlFor="price" hint={c.priceHint}>
@@ -1123,12 +1161,16 @@ export function ProductEditor({
             <p className="mt-3 text-[0.78rem] text-ink-soft">{c.stockHint}</p>
           ) : null}
           {state.fieldErrors?.variants ? (
-            <p className="mt-2 text-step--1 text-[#86352b]">{t.common.error}</p>
+            <p className="mt-2 text-step--1 text-[#86352b]">{state.fieldErrors.variants}</p>
           ) : null}
         </Panel>
 
+        {state.fieldErrors?.media ? (
+          <p className="text-step--1 text-[#86352b]">{state.fieldErrors.media}</p>
+        ) : null}
+
         {/* 3. Photos & colours */}
-        <Panel title={c.sections.photos}>
+        <Panel title={c.sections.photos} id="section-photos">
           <div className="space-y-6">
             <div>
               <p className="text-step--1 font-medium text-ink">
@@ -1425,7 +1467,7 @@ export function ProductEditor({
 
         {/* 5. Free fragrances */}
         {type === "diffuser" || type === "refill" ? (
-          <Panel title={c.sections.free}>
+          <Panel title={c.sections.free} id="section-free">
             {type === "diffuser" ? (
               <div className="flex flex-wrap gap-4">
                 <Field
@@ -1452,7 +1494,8 @@ export function ProductEditor({
                     htmlFor="free_fragrance_size_ml"
                     className="sm:max-w-xs"
                     error={
-                      state.fieldErrors?.free_fragrance_size_ml
+                      state.fieldErrors?.free_fragrance_size_ml ||
+                      (!values.free_fragrance_size_ml && values.id)
                         ? c.freeSizeRequired
                         : undefined
                     }

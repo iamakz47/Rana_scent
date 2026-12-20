@@ -6,6 +6,7 @@ import { useAdminI18n } from "@/features/admin/i18n/client";
 import { uploadOne } from "@/features/admin/media/media-library";
 import { imageTypes } from "@/features/admin/media/validation";
 import type { PickerAsset } from "@/features/admin/media/media-picker";
+import { LibraryDialog } from "@/features/admin/media/library-dialog";
 import { adminButton } from "@/features/admin/ui/primitives";
 
 const accept = Object.keys(imageTypes).join(",");
@@ -68,14 +69,17 @@ export function PhotoPicker({
       {shown.length === 0 ? (
         <p className="rounded-xl border border-dashed border-ink/15 px-4 py-5 text-center text-step--1 text-ink-soft">{t.products.noImages}</p>
       ) : (
-        <ol className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-5" aria-label={label}>
+        <ol className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-2" aria-label={label}>
           {shown.map((id, index) => {
             const asset = byId.get(id)!;
             return (
               <li key={id} className="relative rounded-xl border border-ink/10 bg-canvas p-1">
                 {/* Admin thumbnails load the original file directly. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={asset.url} alt={asset.alt} decoding="async" className="aspect-square w-full rounded-lg bg-beige object-contain" />
+                <img src={asset.thumb ?? asset.url} alt={asset.alt} loading="lazy" decoding="async" className="aspect-square w-full rounded-lg bg-beige object-contain" />
+                <span className="mt-1 block truncate px-0.5 text-[0.72rem] text-ink-soft" dir="auto" title={asset.name ?? asset.alt}>
+                  {asset.name ?? asset.alt}
+                </span>
                 {index === 0 ? (
                   <span className="absolute start-1.5 top-1.5 rounded-full bg-ink px-2 py-0.5 text-[0.62rem] text-canvas">{c.mainPhoto}</span>
                 ) : null}
@@ -109,39 +113,21 @@ export function PhotoPicker({
           <input ref={input} type="file" accept={accept} multiple className="sr-only" onChange={(e) => upload(e.target.files)} />
           {uploading ? c.uploading : c.uploadPhotos}
         </label>
-        <button type="button" className={adminButton("ghost", "sm")} aria-expanded={browsing} onClick={() => setBrowsing((v) => !v)}>
+        <button type="button" className={adminButton("outline", "sm")} aria-haspopup="dialog" onClick={() => setBrowsing(true)}>
           {c.chooseFromLibrary}
         </button>
       </div>
       {error ? <p className="mt-2 text-step--1 text-[#86352b]">{error}</p> : null}
 
-      {browsing ? (
-        library.length === 0 ? (
-          <p className="mt-3 text-step--1 text-ink-soft">{t.media.emptyBody}</p>
-        ) : (
-          <ul className="mt-3 grid max-h-72 grid-cols-4 gap-2 overflow-y-auto rounded-xl border border-ink/10 bg-surface p-2 sm:grid-cols-6 lg:grid-cols-8">
-            {library.map((asset) => {
-              const selected = shown.includes(asset.id);
-              return (
-                <li key={asset.id}>
-                  <button
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => onChange(selected ? shown.filter((x) => x !== asset.id) : [...shown, asset.id])}
-                    className={cn("block w-full rounded-lg border-2 p-0.5", selected ? "border-gold-deep" : "border-transparent hover:border-gold/50")}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={asset.url} alt="" decoding="async" className="aspect-square w-full rounded-md bg-beige object-contain" />
-                    <span className="sr-only">
-                      {asset.alt} {selected ? t.media.chosen : ""}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )
-      ) : null}
+      <LibraryDialog
+        open={browsing}
+        onClose={() => setBrowsing(false)}
+        library={library}
+        selected={shown}
+        multiple
+        onConfirm={onChange}
+        title={`${c.chooseFromLibrary} · ${label}`}
+      />
     </div>
   );
 }

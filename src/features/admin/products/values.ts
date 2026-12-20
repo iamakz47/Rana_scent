@@ -1,6 +1,6 @@
+import { toPickerAsset } from "@/features/admin/media/picker-asset";
 import "server-only";
 import type { Locale } from "@/i18n/config";
-import { mediaUrl } from "@/features/media/url";
 import { filsToKwdInput } from "@/features/admin/format";
 import type { getAdminProduct, getProductFormOptions } from "@/features/admin/data/catalog";
 import type { ProductOptions, ProductValues } from "./product-editor";
@@ -163,12 +163,6 @@ export function toProductOptions(options: Awaited<ReturnType<typeof getProductFo
     categories: options.categories.map((c) => ({ id: c.id, name: name(c) })),
     scents: options.scents.map((s) => ({ id: s.id, name: name(s), slug: s.slug })),
     products: options.products.map((p) => ({ id: p.id, name: name(p), type: p.type })),
-    library: options.media.map((asset) => ({
-      id: asset.id,
-      url: mediaUrl(asset),
-      alt: (locale === "ar" ? asset.alt_ar : asset.alt_en) || asset.path,
-      width: asset.width,
-      height: asset.height,
-    })),
+    library: options.media.map((asset) => toPickerAsset(asset, locale)),
   };
 }

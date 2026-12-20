@@ -1,3 +1,4 @@
+import { pickerColumns } from "@/features/admin/media/picker-asset";
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
@@ -71,17 +72,28 @@ export async function getAdminProduct(id: string) {
 
 export async function getProductFormOptions(excludeId?: string) {
   const supabase = await createClient();
-  const [categories, scents, products, media] = await Promise.all([
+  const [categories, scents, products, media, attached] = await Promise.all([
     supabase.from("categories").select("id, name_ar, name_en, product_type").is("archived_at", null).order("position"),
     supabase.from("scent_families").select("id, slug, name_ar, name_en").order("position"),
     supabase.from("products").select("id, name_ar, name_en, type").neq("status", "archived").neq("type", "bundle").order("position"),
-    supabase.from("media_assets").select(mediaColumns).order("created_at", { ascending: false }).limit(200),
+    supabase.from("media_assets").select(pickerColumns).order("created_at", { ascending: false }).limit(500),
+    excludeId
+      ? supabase.from("product_media").select(`media_assets(${pickerColumns})`).eq("product_id", excludeId)
+      : Promise.resolve({ data: [] as { media_assets: null }[] }),
   ]);
+  // The product's own photos are always included, even when they are older
+  // than the newest 500: the editor only keeps photos it knows, so a missing
+  // one would otherwise be dropped on the next save.
+  const library = [...(media.data ?? [])];
+  for (const row of attached.data ?? []) {
+    const asset = row.media_assets;
+    if (asset && !library.some((a) => a.id === asset.id)) library.push(asset);
+  }
   return {
     categories: categories.data ?? [],
     scents: scents.data ?? [],
     products: (products.data ?? []).filter((p) => p.id !== excludeId),
-    media: media.data ?? [],
+    media: library,
   };
 }
 

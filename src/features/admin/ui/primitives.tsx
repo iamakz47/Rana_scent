@@ -36,15 +36,17 @@ export function Panel({
   actions,
   children,
   className,
+  id,
 }: {
   title?: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
   className?: string;
+  id?: string;
 }) {
   return (
-    <section className={cn("rounded-2xl border border-ink/10 bg-canvas shadow-[0_1px_0_rgba(53,42,36,0.04)]", className)}>
+    <section id={id} className={cn("scroll-mt-6 rounded-2xl border border-ink/10 bg-canvas shadow-[0_1px_0_rgba(53,42,36,0.04)]", className)}>
       {title ? (
         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-ink/8 px-5 py-4">
           <div className="min-w-0">

@@ -12,6 +12,7 @@ import type { ActionResult } from "@/features/admin/ui/form";
 import { getAdminProduct } from "@/features/admin/data/catalog";
 import { parseSpecs, readProductForm, slugFromName, toPayload } from "./schema";
 import { readProductDetails } from "./details-schema";
+import { describeFormIssues, describeSaveError, safeErrorTag } from "./save-errors";
 
 function refreshStorefront() {
   updateTag(CATALOG_TAG);
@@ -22,17 +23,21 @@ export async function saveProduct(_prev: ActionResult, formData: FormData): Prom
   const t = actionDictionary(formData);
   if (!(await authorize("catalog.write"))) return { status: "error", message: t.common.noPermissionAction };
 
+  // Every problem is reported at once (validation and details), each with
+  // the section and field to fix; the editor keeps what was typed.
   const parsed = readProductForm(formData);
-  if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) fieldErrors[String(issue.path[0])] = issue.message;
-    return { status: "error", message: t.common.error, fieldErrors };
-  }
-  const specs = parseSpecs(parsed.data.specs_ar, parsed.data.specs_en);
-  if (specs === null) return { status: "error", message: t.products.specsHint, fieldErrors: { specs: "specs" } };
-  const details = readProductDetails(formData, parsed.data.type);
-  if (Object.keys(details.errors).length) {
-    return { status: "error", message: t.common.error, fieldErrors: details.errors };
+  const details = readProductDetails(formData, parsed.success ? parsed.data.type : String(formData.get("type") ?? ""));
+  const specs = parsed.success ? parseSpecs(parsed.data.specs_ar, parsed.data.specs_en) : [];
+  const detailErrors: Record<string, string> = { ...details.errors, ...(specs === null ? { specs: "specs" } : {}) };
+  if (!parsed.success || Object.keys(detailErrors).length) {
+    let posted: unknown = [];
+    try {
+      posted = JSON.parse(String(formData.get("variants") ?? "[]"));
+    } catch {
+      posted = [];
+    }
+    const { fieldErrors, problems } = describeFormIssues(parsed.success ? [] : parsed.error.issues, detailErrors, posted, t);
+    return { status: "error", message: t.saveErrors.title, fieldErrors, problems };
   }
 
   const supabase = await createClient();
@@ -43,7 +48,7 @@ export async function saveProduct(_prev: ActionResult, formData: FormData): Prom
   }
   const { data: id, error } = await supabase.rpc("save_product", {
     payload: {
-      ...toPayload(parsed.data, specs),
+      ...toPayload(parsed.data, specs ?? []),
       device_specs: details.device_specs,
       info_sections: details.info_sections,
       free_fragrances: details.free_fragrances,
@@ -51,7 +56,11 @@ export async function saveProduct(_prev: ActionResult, formData: FormData): Prom
       free_fragrance_eligible: details.free_fragrance_eligible,
     },
   });
-  if (error || !id) return { status: "error", message: dbErrorMessage(error, t, t.products.slugTaken) };
+  if (error || !id) {
+    // Code and constraint name only: enough to diagnose, no customer or form data.
+    console.error(`[admin] save_product refused: ${safeErrorTag(error)}`);
+    return { status: "error", message: t.saveErrors.title, problems: [describeSaveError(error, t)] };
+  }
 
   // Stock per variant (colour), through the audited stock adjustment.
   let warning = "";

@@ -4,8 +4,21 @@ import { useState } from "react";
 import { cn } from "@/lib/cn";
 import { useAdminI18n } from "@/features/admin/i18n/client";
 import { adminButton } from "@/features/admin/ui/primitives";
+import { LibraryDialog } from "./library-dialog";
 
-export type PickerAsset = { id: string; url: string; alt: string; width: number | null; height: number | null };
+// A library photo for the pickers. `thumb`: a small derivative for grids;
+// `name`/`search`: what the owner sees and searches (descriptions, file name).
+export type PickerAsset = {
+  id: string;
+  url: string;
+  alt: string;
+  width: number | null;
+  height: number | null;
+  thumb?: string;
+  name?: string;
+  search?: string;
+  createdAt?: string;
+};
 
 function Thumb({ asset, className }: { asset: PickerAsset; className?: string }) {
   return (
@@ -13,8 +26,9 @@ function Thumb({ asset, className }: { asset: PickerAsset; className?: string })
     // next/image for optimised delivery.
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={asset.url}
+      src={asset.thumb ?? asset.url}
       alt={asset.alt}
+      loading="lazy"
       decoding="async"
       className={cn("aspect-square w-full rounded-lg bg-beige object-contain", className)}
     />
@@ -70,6 +84,9 @@ export function MediaPicker({
             return (
               <li key={id} className="relative rounded-xl border border-ink/10 bg-canvas p-1.5">
                 <Thumb asset={asset} />
+                <span className="mt-1 block truncate px-0.5 text-[0.72rem] text-ink-soft" dir="auto" title={asset.name ?? asset.alt}>
+                  {asset.name ?? asset.alt}
+                </span>
                 {multiple && index === 0 ? (
                   <span className="absolute start-2 top-2 rounded-full bg-ink px-2 text-[0.65rem] text-canvas">1</span>
                 ) : null}
@@ -105,41 +122,20 @@ export function MediaPicker({
       <button
         type="button"
         className={cn(adminButton("outline", "sm"), "mt-3")}
-        aria-expanded={browsing}
-        onClick={() => setBrowsing((value) => !value)}
+        aria-haspopup="dialog"
+        onClick={() => setBrowsing(true)}
       >
         {multiple ? t.products.addImages : t.media.choose}
       </button>
-
-      {browsing ? (
-        library.length === 0 ? (
-          <p className="mt-3 text-step--1 text-ink-soft">{t.media.emptyBody}</p>
-        ) : (
-          <ul className="mt-3 grid max-h-80 grid-cols-3 gap-2 overflow-y-auto rounded-xl border border-ink/10 bg-surface p-2 sm:grid-cols-5 lg:grid-cols-8">
-            {library.map((asset) => {
-              const isSelected = selected.includes(asset.id);
-              return (
-                <li key={asset.id}>
-                  <button
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() => toggle(asset.id)}
-                    className={cn(
-                      "block w-full rounded-lg border-2 p-0.5 transition-colors",
-                      isSelected ? "border-gold-deep" : "border-transparent hover:border-gold/50",
-                    )}
-                  >
-                    <Thumb asset={asset} />
-                    <span className="sr-only">
-                      {asset.alt} {isSelected ? t.media.chosen : ""}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )
-      ) : null}
+      <LibraryDialog
+        open={browsing}
+        onClose={() => setBrowsing(false)}
+        library={library}
+        selected={selected}
+        multiple={multiple}
+        onConfirm={setSelected}
+        title={label}
+      />
     </div>
   );
 }

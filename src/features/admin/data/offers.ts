@@ -4,6 +4,8 @@ import type { ProductStatus } from "./catalog";
 import type { CatalogSearchItem, OfferItemValue, OfferOptions, OfferValues } from "@/features/admin/offers/offer-editor";
 import { filsToKwdInput } from "@/features/admin/format";
 import { mediaUrl } from "@/features/media/url";
+import { getAdminDictionary } from "@/features/admin/i18n";
+import { pickerColumns, toPickerAsset } from "@/features/admin/media/picker-asset";
 
 // Admin data access for offers (bundle products). Mirrors
 // `src/features/admin/data/catalog.ts`'s listAdminProducts/getAdminProduct
@@ -153,16 +155,11 @@ export async function offersAvailable(): Promise<boolean> {
 
 export async function getOfferFormOptions(): Promise<OfferOptions> {
   const supabase = await createClient();
-  const { data } = await supabase.from("media_assets").select(mediaColumns).order("created_at", { ascending: false }).limit(200);
-  return {
-    library: (data ?? []).map((asset) => ({
-      id: asset.id,
-      url: mediaUrl(asset),
-      alt: asset.alt_en || asset.alt_ar || asset.path,
-      width: asset.width,
-      height: asset.height,
-    })),
-  };
+  const [{ data }, { locale }] = await Promise.all([
+    supabase.from("media_assets").select(pickerColumns).order("created_at", { ascending: false }).limit(500),
+    getAdminDictionary(),
+  ]);
+  return { library: (data ?? []).map((asset) => toPickerAsset(asset, locale)) };
 }
 
 // The item picker's search-as-you-type source: every non-archived product

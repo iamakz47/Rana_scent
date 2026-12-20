@@ -1,6 +1,6 @@
 import "server-only";
 import type { Locale } from "@/i18n/config";
-import { mediaUrl } from "@/features/media/url";
+import { pickerColumns, toPickerAsset } from "@/features/admin/media/picker-asset";
 import { createClient } from "@/lib/supabase/server";
 import type { PickerAsset } from "@/features/admin/media/media-picker";
 import type { CategoryValues } from "./category-form";
@@ -9,16 +9,10 @@ export async function getMediaLibrary(locale: Locale): Promise<PickerAsset[]> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("media_assets")
-    .select("id, bucket, path, alt_ar, alt_en, width, height")
+    .select(pickerColumns)
     .order("created_at", { ascending: false })
-    .limit(300);
-  return (data ?? []).map((asset) => ({
-    id: asset.id,
-    url: mediaUrl(asset),
-    alt: (locale === "ar" ? asset.alt_ar : asset.alt_en) || asset.path,
-    width: asset.width,
-    height: asset.height,
-  }));
+    .limit(500);
+  return (data ?? []).map((asset) => toPickerAsset(asset, locale));
 }
 
 export const emptyCategory: CategoryValues = {
