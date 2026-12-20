@@ -37,7 +37,7 @@ describe("MaakPay adapter (mocked HTTP)", () => {
         },
       },
     });
-    const provider = new MaakpayProvider("id", "secret", base, "general-link", fetchImpl as unknown as typeof fetch);
+    const provider = new MaakpayProvider({ clientId: "id", clientSecret: "secret" }, base, "general-link", fetchImpl as unknown as typeof fetch);
     const charge = await provider.createCharge({
       orderId: "00000000-0000-0000-0000-000000000001",
       orderNumber: 1042,
@@ -56,12 +56,26 @@ describe("MaakPay adapter (mocked HTTP)", () => {
     expect((fetchImpl.mock.calls[1][1]?.headers as Record<string, string>).Authorization).toBe("Bearer tok_123");
   });
 
+  it("uses a dashboard web access token directly, without calling /auth/token", async () => {
+    const fetchImpl = fakeFetch({
+      "/payments/status": {
+        body: { success: true, data: { payment_id: "QI6781W5Y6", status: "paid", result: "CAPTURED", amount: "5.355", currency: "KWD", payment_method: "KNET" } },
+      },
+    });
+    const provider = new MaakpayProvider({ accessToken: "web_tok" }, base, "general-link", fetchImpl as unknown as typeof fetch);
+    expect(await provider.retrieveCharge("QI6781W5Y6")).toMatchObject({ status: "CAPTURED", amountFils: 5355 });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchImpl.mock.calls[0];
+    expect(String(url)).toBe(`${base}/payments/status`);
+    expect((init?.headers as Record<string, string>).Authorization).toBe("Bearer web_tok");
+  });
+
   it("refuses a link whose amount differs from the order", async () => {
     const fetchImpl = fakeFetch({
       ...token,
       "/payments/general-link": { body: { success: true, data: { payment_id: "QI1", payment_url: "https://x", amount: "1.000" } } },
     });
-    const provider = new MaakpayProvider("id", "secret", base, "general-link", fetchImpl as unknown as typeof fetch);
+    const provider = new MaakpayProvider({ clientId: "id", clientSecret: "secret" }, base, "general-link", fetchImpl as unknown as typeof fetch);
     await expect(
       provider.createCharge({
         orderId: "o", orderNumber: 1, amountFils: 29000, customer: { name: "a", phone: "+96550000000", email: "a@b.co" },
@@ -77,15 +91,15 @@ describe("MaakPay adapter (mocked HTTP)", () => {
         body: { success: true, data: { event: "payment.success", payment_id: "QI6781W5Y6", status: "paid", result: "CAPTURED", amount: "5.355", currency: "KWD", payment_method: "KNET" } },
       },
     });
-    const provider = new MaakpayProvider("id", "secret", base, "general-link", fetchImpl as unknown as typeof fetch);
+    const provider = new MaakpayProvider({ clientId: "id", clientSecret: "secret" }, base, "general-link", fetchImpl as unknown as typeof fetch);
     const charge = await provider.retrieveCharge("QI6781W5Y6");
     expect(charge).toMatchObject({ status: "CAPTURED", amountFils: 5355, currency: "KWD", method: "knet" });
   });
 
   it("maps documented statuses conservatively", () => {
     expect(normalizeMaakpayStatus({ status: "paid", result: "CAPTURED" })).toBe("CAPTURED");
-    expect(normalizeMaakpayStatus({ event: "payment.declined" })).toBe("DECLINED");
-    expect(normalizeMaakpayStatus({ event: "payment.failed" })).toBe("FAILED");
+    expect(normalizeMaakpayStatus({ event: "payment.declined", result: "NOT CAPTURED" })).toBe("DECLINED");
+    expect(normalizeMaakpayStatus({ event: "payment.failed", result: "ERROR" })).toBe("FAILED");
     expect(normalizeMaakpayStatus({ event: "payment.voided" })).toBe("VOID");
     expect(normalizeMaakpayStatus({ status: "fully_refunded" })).toBe("CAPTURED");
     // Undocumented / pending: never treated as paid or failed.
@@ -105,7 +119,7 @@ describe("MaakPay adapter (mocked HTTP)", () => {
         body: { success: true, code: "PAYMENT_STATUS_RETRIEVED", data: { event: "payment.success", payment_id: "QI946F69Y1", status: "paid", result: "SUCCESS", amount: "12.013", currency: "KWD", payment_method: "MPGS" } },
       },
     });
-    const provider = new MaakpayProvider("id", "secret", base, "general-link", fetchImpl as unknown as typeof fetch);
+    const provider = new MaakpayProvider({ clientId: "id", clientSecret: "secret" }, base, "general-link", fetchImpl as unknown as typeof fetch);
     expect(await provider.retrieveCharge("QI946F69Y1")).toMatchObject({ status: "CAPTURED", amountFils: 12013, method: "mpgs" });
   });
 
@@ -124,7 +138,7 @@ describe("MaakPay adapter (mocked HTTP)", () => {
         body: { success: false, code: "REFUND_FAILED", details: { payment_id: "QI30G278MD", refund_reference: "RFFEF898E3FDA67B311E", refund_status: "failed", refund_amount: "3.000" } },
       },
     });
-    const provider = new MaakpayProvider("id", "secret", base, "general-link", fetchImpl as unknown as typeof fetch);
+    const provider = new MaakpayProvider({ clientId: "id", clientSecret: "secret" }, base, "general-link", fetchImpl as unknown as typeof fetch);
     const refund = await provider.createRefund({ refundRequestId: "r", chargeId: "QI30G278MD", amountFils: 3000, paymentAmountFils: 9700, reason: "", orderNumber: 1, webhookUrl: "" });
     expect(refund).toMatchObject({ refundId: "RFFEF898E3FDA67B311E", status: "FAILED", amountFils: 3000 });
   });
@@ -141,11 +155,37 @@ describe("MaakPay adapter (mocked HTTP)", () => {
       "/refunds/full": { body: { success: true, code: "REFUND_SUCCESS", data: { refund_reference: "RFC1", refund_status: "success", refund_amount: "9.700", currency: "KWD" } } },
       "/refunds/partial": { status: 200, body: { success: false, code: "INSUFFICIENT_BALANCE", details: { refund_reference: "RF7", refund_status: "pending_collection", refund_amount: "3.000" } } },
     });
-    const provider = new MaakpayProvider("id", "secret", base, "general-link", fetchImpl as unknown as typeof fetch);
+    const provider = new MaakpayProvider({ clientId: "id", clientSecret: "secret" }, base, "general-link", fetchImpl as unknown as typeof fetch);
     const input = { refundRequestId: "r1", chargeId: "QI42V1VN5N", reason: "", orderNumber: 1, webhookUrl: "" };
     expect(await provider.createRefund({ ...input, amountFils: 9700, paymentAmountFils: 9700 })).toMatchObject({ refundId: "RFC1", status: "REFUNDED", amountFils: 9700 });
     expect(await provider.createRefund({ ...input, amountFils: 3000, paymentAmountFils: 9700 })).toMatchObject({ refundId: "RF7", status: "PENDING" });
     expect(JSON.parse(String(fetchImpl.mock.calls.at(-1)?.[1]?.body))).toEqual({ payment_id: "QI42V1VN5N", refund_amount: "3.000" });
+  });
+
+  // Observed on staging 2026-12-20: one refund per payment. A second refund
+  // gets 409 with the FIRST refund's reference and "success"; it must not be
+  // recorded as a new refund.
+  it("treats REFUND_ALREADY_EXISTS as a rejection, not a refund", async () => {
+    const fetchImpl = fakeFetch({
+      ...token,
+      "/refunds/partial": { status: 409, body: { success: false, code: "REFUND_ALREADY_EXISTS", message: "A refund request already exists for this payment.", details: { refund_reference: "RF51F1C7B5C62DB07BEB", refund_status: "success" } } },
+    });
+    const provider = new MaakpayProvider({ accessToken: "t" }, base, "general-link", fetchImpl as unknown as typeof fetch);
+    const error = await provider
+      .createRefund({ refundRequestId: "r2", chargeId: "QI8T7725DU", amountFils: 19000, paymentAmountFils: 29000, reason: "", orderNumber: 1004, webhookUrl: "" })
+      .catch((e) => e);
+    expect(error).toBeInstanceOf(ProviderRequestError);
+    expect(error.status).toBe(409);
+  });
+
+  // Observed on staging: KNET refused the credit (payment auto-reversed).
+  it("maps REFUND_FAILED with a reference to FAILED", async () => {
+    const fetchImpl = fakeFetch({
+      ...token,
+      "/refunds/full": { status: 200, body: { success: false, code: "REFUND_FAILED", details: { refund_reference: "RFAFB8C97455F0AA7636", refund_status: "failed", refund_amount: "29.000" } } },
+    });
+    const provider = new MaakpayProvider({ accessToken: "t" }, base, "general-link", fetchImpl as unknown as typeof fetch);
+    expect(await provider.createRefund({ refundRequestId: "r1", chargeId: "QI458I7R2G", amountFils: 29000, paymentAmountFils: 29000, reason: "", orderNumber: 1001, webhookUrl: "" })).toMatchObject({ status: "FAILED" });
   });
 
   // Response bodies observed from api.staging.klick-pay.com on 2026-12-20
@@ -154,7 +194,7 @@ describe("MaakPay adapter (mocked HTTP)", () => {
     const fetchImpl = fakeFetch({
       "/auth/token": { status: 401, body: { success: false, code: "INVALID_CLIENT_CREDENTIALS", message: "Invalid client credentials or inactive merchant account.", request_id: "req_29dd4cd3b26ffba3" } },
     });
-    const provider = new MaakpayProvider("bad", "bad", base, "general-link", fetchImpl as unknown as typeof fetch);
+    const provider = new MaakpayProvider({ clientId: "bad", clientSecret: "bad" }, base, "general-link", fetchImpl as unknown as typeof fetch);
     const error = await provider
       .createCharge({ orderId: "o", orderNumber: 1, amountFils: 1000, customer: { name: "a", phone: "+96550000000", email: "a@b.co" }, locale: "en", redirectUrl: "https://x", webhookUrl: "https://x" })
       .catch((e) => e);
@@ -165,7 +205,7 @@ describe("MaakPay adapter (mocked HTTP)", () => {
 
   it("treats a rejected refund without a reference as a definitive failure", async () => {
     const fetchImpl = fakeFetch({ ...token, "/refunds/full": { status: 422, body: { success: false, code: "INVALID_REQUEST" } } });
-    const provider = new MaakpayProvider("id", "secret", base, "general-link", fetchImpl as unknown as typeof fetch);
+    const provider = new MaakpayProvider({ clientId: "id", clientSecret: "secret" }, base, "general-link", fetchImpl as unknown as typeof fetch);
     const error = await provider
       .createRefund({ refundRequestId: "r", chargeId: "QI42V1VN5N", amountFils: 1000, paymentAmountFils: 1000, reason: "", orderNumber: 1, webhookUrl: "" })
       .catch((e) => e);
@@ -214,5 +254,50 @@ describe("MaakPay refund webhook payload", () => {
     expect(verifyMaakpayWebhook(raw, { signature, timestamp: String(now), event: "refund.success" }, secret, now)).toEqual({
       event: "refund.success", paymentId: "QI42V1VN5N", refundReference: "RFC8823C0CB8DAA5CB75", refundStatus: "success",
     });
+  });
+});
+
+describe("MaakPay webhook registration", () => {
+  it("registers our HTTPS receiver and secret for all eight documented events", async () => {
+    const fetchImpl = fakeFetch({ "/webhooks/config": { body: { success: true, code: "WEBHOOK_CONFIG_SAVED" } } });
+    const provider = new MaakpayProvider({ accessToken: "web_tok" }, base, "general-link", fetchImpl as unknown as typeof fetch);
+    expect(await provider.configureWebhook("https://shop.example/api/payments/maakpay/webhook", "s3cret")).toEqual({ ok: true, code: "WEBHOOK_CONFIG_SAVED" });
+    const body = JSON.parse(String(fetchImpl.mock.calls[0][1]?.body));
+    expect(body).toMatchObject({ webhook_url: "https://shop.example/api/payments/maakpay/webhook", secret_key: "s3cret", is_active: 1 });
+    expect(body.events).toHaveLength(8);
+    expect(await provider.configureWebhook("http://insecure.example/hook", "s3cret")).toEqual({ ok: false, code: "INVALID_WEBHOOK_SETTINGS" });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads the registered webhook without exposing the secret (staging answers 404 when none)", async () => {
+    const none = fakeFetch({ "/webhooks/config": { status: 404, body: { success: false, code: "WEBHOOK_NOT_CONFIGURED" } } });
+    const provider = new MaakpayProvider({ accessToken: "t" }, base, "general-link", none as unknown as typeof fetch);
+    expect(await provider.webhookConfig()).toEqual({ configured: false, url: null, active: false });
+    expect(none.mock.calls[0][1]?.method).toBe("GET");
+    const some = fakeFetch({ "/webhooks/config": { body: { success: true, data: { webhook_url: "https://x/hook", is_active: 1, secret_key: "hidden" } } } });
+    const provider2 = new MaakpayProvider({ accessToken: "t" }, base, "general-link", some as unknown as typeof fetch);
+    expect(await provider2.webhookConfig()).toEqual({ configured: true, url: "https://x/hook", active: true });
+  });
+
+  it("treats a pending general-link status (observed on staging) as not yet paid", () => {
+    expect(normalizeMaakpayStatus({ event: "payment.pending", status: "pending", result: "PENDING" })).toBe("INITIATED");
+  });
+});
+
+// Answers recorded from the real KlickPay staging + KNET test gateway on 2026-12-20.
+describe("MaakPay statuses observed on staging", () => {
+  it("keeps a KNET session that is still open (result \"0\") unpaid and not failed", () => {
+    // Customer on the KNET page, or after "Please Enter Valid Expiry Year":
+    // the same payment later completed as paid / CAPTURED.
+    expect(normalizeMaakpayStatus({ event: "payment.declined", status: "failed", result: "0" })).toBe("IN_PROGRESS");
+    expect(normalizeMaakpayStatus({ event: "payment.declined", status: "failed", result: "" })).toBe("IN_PROGRESS");
+  });
+
+  it("treats Cancel on the KNET page as a final cancellation", () => {
+    expect(normalizeMaakpayStatus({ event: "payment.declined", status: "failed", result: "CANCELED" })).toBe("CANCELLED");
+  });
+
+  it("treats a completed KNET test payment as captured", () => {
+    expect(normalizeMaakpayStatus({ event: "payment.success", status: "paid", result: "CAPTURED" })).toBe("CAPTURED");
   });
 });

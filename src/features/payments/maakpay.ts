@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { filsToKwdAmount, kwdAmountToFils } from "./amount";
-import type { MaakpayEndpoint } from "./config";
+import type { MaakpayCredentials, MaakpayEndpoint } from "./config";
 import { ProviderRequestError } from "./tap";
 import type {
   CreateChargeInput,
@@ -16,6 +16,8 @@ import type {
 // on KlickPay's page; card data never touches this site.
 //
 //   POST /auth/token        client-id / client-secret headers → bearer token
+//                           (or a long-life dashboard "web access token" used
+//                           directly as the bearer token)
 //   POST /payments/{method} creates a payment link → data.payment_id, payment_url
 //   POST /payments/status   { payment_id } → data.status ("paid"), result, amount
 //   POST /refunds/full | /refunds/partial → REFUND_SUCCESS / REFUND_FAILED /
@@ -63,8 +65,17 @@ export function normalizeMaakpayStatus(data: StatusData): string {
   if (status === "paid" || event === "payment.success") return result && !SUCCESS_RESULTS.has(result) ? "IN_PROGRESS" : "CAPTURED";
   // A refunded link was paid first; refunds are tracked separately.
   if (status === "fully_refunded" || status === "partially_refunded") return "CAPTURED";
-  if (event === "payment.declined" || status === "declined") return "DECLINED";
-  if (event === "payment.failed" || status === "failed") return "FAILED";
+  const failed = event === "payment.declined" || event === "payment.failed" || status === "declined" || status === "failed";
+  if (failed) {
+    // Observed on staging (2026-12-20): while the customer is still on the
+    // KNET page (link opened, or an input error such as an invalid expiry),
+    // the status API already answers "failed" / payment.declined with result
+    // "0", and the same payment can still be completed. Only a real gateway
+    // result is final; otherwise the order waits (and expires on its own).
+    if (!result || result === "0") return "IN_PROGRESS";
+    if (result === "CANCELED" || result === "CANCELLED" || result === "CANCELED_BY_USER") return "CANCELLED";
+    return event === "payment.failed" || status === "failed" ? "FAILED" : "DECLINED";
+  }
   if (event === "payment.voided" || status === "voided") return "VOID";
   return "INITIATED";
 }
@@ -86,18 +97,20 @@ export class MaakpayProvider implements PaymentProvider {
   private token: { value: string; at: number } | null = null;
 
   constructor(
-    private readonly clientId: string,
-    private readonly clientSecret: string,
+    private readonly credentials: MaakpayCredentials,
     private readonly apiBase: string,
     private readonly endpoint: MaakpayEndpoint = "general-link",
     private readonly fetchImpl: typeof fetch = fetch,
   ) {}
 
-  private async call(path: string, init: { headers: Record<string, string>; body?: unknown }): Promise<{ status: number; json: Envelope<unknown> }> {
+  private async call(
+    path: string,
+    init: { headers: Record<string, string>; body?: unknown; method?: "GET" | "POST" },
+  ): Promise<{ status: number; json: Envelope<unknown> }> {
     let res: Response;
     try {
       res = await this.fetchImpl(`${this.apiBase}${path}`, {
-        method: "POST",
+        method: init.method ?? "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json", ...init.headers },
         body: init.body === undefined ? undefined : JSON.stringify(init.body),
         cache: "no-store",
@@ -116,10 +129,11 @@ export class MaakpayProvider implements PaymentProvider {
   }
 
   private async accessToken(): Promise<string> {
+    if ("accessToken" in this.credentials) return this.credentials.accessToken;
     // Tokens are short-lived; reuse one for a few minutes within an instance.
     if (this.token && Date.now() - this.token.at < 5 * 60_000) return this.token.value;
     const { status, json } = await this.call("/auth/token", {
-      headers: { "client-id": this.clientId, "client-secret": this.clientSecret },
+      headers: { "client-id": this.credentials.clientId, "client-secret": this.credentials.clientSecret },
     });
     // The documentation warns the key name can vary.
     const d = (json.data ?? {}) as Record<string, unknown>;
@@ -132,9 +146,9 @@ export class MaakpayProvider implements PaymentProvider {
     return value;
   }
 
-  private async authed<T>(path: string, body: unknown): Promise<{ status: number; json: Envelope<T> }> {
+  private async authed<T>(path: string, body: unknown, method: "GET" | "POST" = "POST"): Promise<{ status: number; json: Envelope<T> }> {
     const token = await this.accessToken();
-    const answer = await this.call(path, { headers: { Authorization: `Bearer ${token}` }, body });
+    const answer = await this.call(path, { headers: { Authorization: `Bearer ${token}` }, body, method });
     if (answer.status === 401) this.token = null;
     return answer as { status: number; json: Envelope<T> };
   }
@@ -190,6 +204,12 @@ export class MaakpayProvider implements PaymentProvider {
         : { payment_id: input.chargeId, refund_amount: filsToKwdAmount(input.amountFils).toFixed(3) },
     );
     const data = json.data ?? json.details;
+    // KlickPay allows one refund per payment. A second request is answered
+    // 409 REFUND_ALREADY_EXISTS with the EARLIER refund's reference and status
+    // (observed on staging): that is not a new refund, so nothing was refunded.
+    if (json.code === "REFUND_ALREADY_EXISTS") {
+      throw new ProviderRequestError("MaakPay refund rejected: a refund already exists for this payment", status >= 400 ? status : 409);
+    }
     if (!data?.refund_reference) {
       // Rejected before a refund existed (validation, window, duplicate…).
       throw new ProviderRequestError(`MaakPay refund failed with ${status} ${json.code ?? ""}`.trim(), status >= 400 ? status : 400);
@@ -205,12 +225,45 @@ export class MaakpayProvider implements PaymentProvider {
     };
   }
 
+  // POST /webhooks/config: registers our receiver and signing secret for all
+  // documented events. Called from the admin settings page (server-side), so
+  // the secret never leaves the server.
+  async configureWebhook(url: string, secret: string): Promise<{ ok: boolean; code: string }> {
+    if (!/^https:\/\//.test(url) || !secret) return { ok: false, code: "INVALID_WEBHOOK_SETTINGS" };
+    const { status, json } = await this.authed<unknown>("/webhooks/config", {
+      webhook_url: url,
+      secret_key: secret,
+      events: MAAKPAY_WEBHOOK_EVENTS,
+      is_active: 1,
+    });
+    return { ok: Boolean(json.success), code: String(json.code ?? status) };
+  }
+
+  // GET /webhooks/config: what KlickPay has on file (never the secret).
+  async webhookConfig(): Promise<{ configured: boolean; url: string | null; active: boolean }> {
+    const { json } = await this.authed<{ webhook_url?: string; is_active?: number | boolean }>("/webhooks/config", undefined, "GET");
+    const data = json.data;
+    if (!json.success || !data) return { configured: false, url: null, active: false };
+    return { configured: true, url: typeof data.webhook_url === "string" ? data.webhook_url : null, active: Number(data.is_active) === 1 || data.is_active === true };
+  }
+
   // KlickPay documents no refund-status endpoint: refund outcomes arrive
   // through signed refund webhooks (see verifyMaakpayWebhook).
   async retrieveRefund(): Promise<VerifiedRefund> {
     throw new Error("MaakPay has no refund status API");
   }
 }
+
+export const MAAKPAY_WEBHOOK_EVENTS = [
+  "payment.success",
+  "payment.declined",
+  "payment.failed",
+  "payment.voided",
+  "refund.success",
+  "refund.failed",
+  "refund.pending_balance",
+  "refund.under_review",
+] as const;
 
 export type MaakpayWebhook = {
   event: string;

@@ -15,7 +15,7 @@ import type { PaymentProvider, ProviderName, VerifiedCharge, VerifiedRefund } fr
 export function getProvider(): PaymentProvider | null {
   const config = getPaymentsConfig();
   if (config.kind === "tap") return new TapProvider(config.secretKey, config.sourceId, config.apiBase);
-  if (config.kind === "maakpay") return new MaakpayProvider(config.clientId, config.clientSecret, config.apiBase, config.endpoint);
+  if (config.kind === "maakpay") return new MaakpayProvider(config.credentials, config.apiBase, config.endpoint);
   if (config.kind === "mock") return mockProvider;
   return null;
 }
@@ -39,7 +39,7 @@ export function providerFor(name: string): PaymentProvider | null {
   }
   if (name === "maakpay") {
     const config = getMaakpayConfig();
-    return config.kind === "maakpay" ? new MaakpayProvider(config.clientId, config.clientSecret, config.apiBase, config.endpoint) : null;
+    return config.kind === "maakpay" ? new MaakpayProvider(config.credentials, config.apiBase, config.endpoint) : null;
   }
   if (name === "deema") {
     const config = getDeemaConfig();

@@ -12,6 +12,7 @@ import { catalogStockChanged } from "@/features/catalog/invalidate";
 import { allow, clientIp } from "@/lib/rate-limit";
 import { deemaAvailable, onlinePaymentsAvailable } from "@/features/payments/config";
 import { confirmMockOutcome, onlineMethod, startPayment } from "@/features/payments/service";
+import { checkoutTester, markTestOrder } from "./testers";
 import { cartItemsSchema, checkoutSchema, governorates, issueToErrorKey, knownCheckoutErrors } from "./schema";
 
 export type Quote = {
@@ -99,6 +100,9 @@ export async function placeOrder(_prev: CheckoutState, formData: FormData): Prom
     return { error: issueToErrorKey(issue?.path[0]), field: String(issue?.path[0] ?? "") };
   }
   const input = parsed.data;
+  // Testers-only mode: refuse anyone but signed-in staff.
+  const gate = await checkoutTester();
+  if (!gate.allowed) return { error: "payment_method_unavailable" };
   // The browser's "tap" means "pay online": the server picks the provider.
   let method: "tap" | "maakpay" | "deema" | "cod" = input.payment_method;
   if (input.payment_method === "tap") {
@@ -156,6 +160,7 @@ export async function placeOrder(_prev: CheckoutState, formData: FormData): Prom
   };
   const orderPath = localePath(input.locale, `/order?n=${order.number}&t=${order.access_token}`);
   if (!order.duplicate) catalogStockChanged();
+  if (!order.duplicate && gate.tester) await markTestOrder(order.order_id, gate.tester);
 
   if (order.payment_method !== "cod") {
     if (order.status !== "awaiting_payment") redirect(orderPath);

@@ -511,6 +511,10 @@ export const adminAr: AdminDictionary = {
       deliveryNote: "ملاحظة التوصيل في صفحة الدفع", saved: "تم حفظ إعدادات الدفع.",
       providerStatus: "مزود الدفع", providerReady: "تم إعداد Tap ({mode}).", providerMock: "مزود تجريبي مفعّل (بدون مدفوعات حقيقية).",
       providerMissing: "غير مُعد: يُخفى الدفع الإلكتروني عند الطلب.", test: "وضع تجريبي", live: "وضع حي",
+      webhookTitle: "إشعارات MaakPay (Webhook)", webhookRegister: "تسجيل الإشعارات لدى MaakPay", webhookSaved: "تم تسجيل الإشعارات لدى MaakPay.",
+      webhookFailed: "رفضت MaakPay إعدادات الإشعارات", webhookMissing: "اضبط MAAKPAY_WEBHOOK_SECRET على الخادم أولاً.",
+      webhookHttps: "يجب أن يستخدم عنوان الموقع HTTPS.", webhookActive: "مسجّل ومفعّل", webhookInactive: "مسجّل وغير مفعّل",
+      webhookNone: "غير مسجّل بعد.", webhookUnknown: "الحالة غير متاحة.",
     },
     finance: {
       title: "المالية", body: "الأرقام من المدفوعات المقبوضة والمصروفات المسجلة فقط.",

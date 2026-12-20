@@ -10,6 +10,11 @@ import "server-only";
 //   MaakPay (KlickPay API v3, https://maakpay.com/KP-APID/):
 //   MAAKPAY_CLIENT_ID        client-id issued by KlickPay.
 //   MAAKPAY_CLIENT_SECRET    client-secret issued by KlickPay.
+//   MAAKPAY_ACCESS_TOKEN     alternative to the two above: a long-life "web
+//                            access token" generated in the KlickPay merchant
+//                            dashboard (Account → Generate Access Token), sent
+//                            as the bearer token. Used only when no client-id /
+//                            client-secret pair is set. Server-side only.
 //   MAAKPAY_WEBHOOK_SECRET   the secret_key registered with POST /webhooks/config.
 //   MAAKPAY_ENV              "sandbox" (default) | "production".
 //   MAAKPAY_API_BASE         sandbox default https://api.staging.klick-pay.com/v3.
@@ -46,10 +51,11 @@ export type MaakpayEndpoint = (typeof maakpayEndpoints)[number];
 
 export const MAAKPAY_SANDBOX_BASE = "https://api.staging.klick-pay.com/v3";
 
+export type MaakpayCredentials = { clientId: string; clientSecret: string } | { accessToken: string };
+
 export type MaakpayConfig = {
   kind: "maakpay";
-  clientId: string;
-  clientSecret: string;
+  credentials: MaakpayCredentials;
   webhookSecret: string;
   live: boolean;
   apiBase: string;
@@ -85,8 +91,12 @@ function getTapConfig(): PaymentsConfig {
 export function getMaakpayConfig(): MaakpayConfig | { kind: "disabled"; reason: DisabledReason } {
   const clientId = clean(process.env.MAAKPAY_CLIENT_ID);
   const clientSecret = clean(process.env.MAAKPAY_CLIENT_SECRET);
+  const accessToken = clean(process.env.MAAKPAY_ACCESS_TOKEN);
   const webhookSecret = clean(process.env.MAAKPAY_WEBHOOK_SECRET);
-  if (!clientId || !clientSecret) return { kind: "disabled", reason: "not_configured" };
+  // The client-id / client-secret pair (short-lived tokens) wins when both are set.
+  const credentials: MaakpayCredentials | null =
+    clientId && clientSecret ? { clientId, clientSecret } : accessToken ? { accessToken } : null;
+  if (!credentials) return { kind: "disabled", reason: "not_configured" };
   const live = clean(process.env.MAAKPAY_ENV) === "production";
   let apiBase = clean(process.env.MAAKPAY_API_BASE).replace(/\/$/, "");
   if (live) {
@@ -99,7 +109,7 @@ export function getMaakpayConfig(): MaakpayConfig | { kind: "disabled"; reason: 
   if (!/^https:\/\//.test(apiBase)) return { kind: "disabled", reason: "invalid_key" };
   const requested = clean(process.env.MAAKPAY_PAYMENT_ENDPOINT) as MaakpayEndpoint;
   const endpoint = maakpayEndpoints.includes(requested) ? requested : "general-link";
-  return { kind: "maakpay", clientId, clientSecret, webhookSecret, live, apiBase, endpoint };
+  return { kind: "maakpay", credentials, webhookSecret, live, apiBase, endpoint };
 }
 
 // The provider used for new online (card/KNET) payments.

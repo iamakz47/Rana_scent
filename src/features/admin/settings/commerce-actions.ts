@@ -7,6 +7,9 @@ import { createClient } from "@/lib/supabase/server";
 import { actionDictionary, actionLocale, dbErrorMessage } from "@/features/admin/action-locale";
 import { authorize } from "@/features/admin/auth/dal";
 import { parseKwdToFils } from "@/features/admin/format";
+import { appOrigin } from "@/features/admin/auth/origin";
+import { getMaakpayConfig } from "@/features/payments/config";
+import { MaakpayProvider } from "@/features/payments/maakpay";
 import type { ActionResult } from "@/features/admin/ui/form";
 
 const governorates = ["capital", "hawalli", "farwaniya", "ahmadi", "jahra", "mubarak_al_kabeer"] as const;
@@ -119,4 +122,24 @@ export async function saveRate(_prev: ActionResult, formData: FormData): Promise
   if (error) return { status: "error", message: dbErrorMessage(error, t) };
   done(formData);
   return { status: "ok", message: t.commerce.delivery.rateSaved };
+}
+
+// Registers this site's MaakPay webhook (URL + the server's
+// MAAKPAY_WEBHOOK_SECRET) with KlickPay. The secret never leaves the server.
+export async function registerMaakpayWebhook(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
+  const t = actionDictionary(formData);
+  const c = t.commerce.payments;
+  if (!(await authorize("settings.write"))) return { status: "error", message: t.common.noPermissionAction };
+  const config = getMaakpayConfig();
+  if (config.kind !== "maakpay" || !config.webhookSecret) return { status: "error", message: c.webhookMissing };
+  const url = `${await appOrigin()}/api/payments/maakpay/webhook`;
+  if (!url.startsWith("https://")) return { status: "error", message: c.webhookHttps };
+  try {
+    const result = await new MaakpayProvider(config.credentials, config.apiBase, config.endpoint).configureWebhook(url, config.webhookSecret);
+    if (!result.ok) return { status: "error", message: `${c.webhookFailed} (${result.code})` };
+  } catch {
+    return { status: "error", message: c.webhookFailed };
+  }
+  done(formData);
+  return { status: "ok", message: c.webhookSaved };
 }
