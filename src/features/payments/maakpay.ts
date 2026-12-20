@@ -49,12 +49,18 @@ type RefundData = {
 
 export const MAAKPAY_ID = /^[A-Za-z0-9_-]{4,64}$/;
 
+// Success results the documentation shows: CAPTURED (KNET status sample and
+// payment webhook) and SUCCESS (MPGS / wallet flows: refund webhook result,
+// gateway_result, and result=success on MPGS / Google Pay / Samsung Pay
+// redirects). The default general-link page can settle through either.
+const SUCCESS_RESULTS = new Set(["CAPTURED", "SUCCESS"]);
+
 // Maps a documented status-API answer to record_payment_result's vocabulary.
 export function normalizeMaakpayStatus(data: StatusData): string {
   const status = String(data.status ?? "").toLowerCase();
   const event = String(data.event ?? "").toLowerCase();
   const result = String(data.result ?? "").toUpperCase();
-  if (status === "paid" || event === "payment.success") return result && result !== "CAPTURED" ? "IN_PROGRESS" : "CAPTURED";
+  if (status === "paid" || event === "payment.success") return result && !SUCCESS_RESULTS.has(result) ? "IN_PROGRESS" : "CAPTURED";
   // A refunded link was paid first; refunds are tracked separately.
   if (status === "fully_refunded" || status === "partially_refunded") return "CAPTURED";
   if (event === "payment.declined" || status === "declined") return "DECLINED";

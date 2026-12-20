@@ -90,7 +90,49 @@ describe("MaakPay adapter (mocked HTTP)", () => {
     expect(normalizeMaakpayStatus({ status: "fully_refunded" })).toBe("CAPTURED");
     // Undocumented / pending: never treated as paid or failed.
     expect(normalizeMaakpayStatus({ status: "something_new" })).toBe("INITIATED");
+    expect(normalizeMaakpayStatus({ status: "paid", result: "PENDING_REVIEW" })).toBe("IN_PROGRESS");
+  });
+
+  // Regression: MPGS / wallet flows report success as "SUCCESS", not
+  // "CAPTURED". A paid card payment through the general-link page must not
+  // stay "in progress" until the order expires.
+  it("treats a paid MPGS / wallet status (result SUCCESS) as captured", async () => {
+    expect(normalizeMaakpayStatus({ status: "paid", result: "SUCCESS" })).toBe("CAPTURED");
+    expect(normalizeMaakpayStatus({ status: "paid", result: "success" })).toBe("CAPTURED");
+    const fetchImpl = fakeFetch({
+      ...token,
+      "/payments/status": {
+        body: { success: true, code: "PAYMENT_STATUS_RETRIEVED", data: { event: "payment.success", payment_id: "QI946F69Y1", status: "paid", result: "SUCCESS", amount: "12.013", currency: "KWD", payment_method: "MPGS" } },
+      },
+    });
+    const provider = new MaakpayProvider("id", "secret", base, "general-link", fetchImpl as unknown as typeof fetch);
+    expect(await provider.retrieveCharge("QI946F69Y1")).toMatchObject({ status: "CAPTURED", amountFils: 12013, method: "mpgs" });
+  });
+
+  it("keeps a cancelled or unknown link unpaid and reachable for reconciliation", () => {
+    // Redirect results such as CANCELED_BY_USER are never trusted; the status
+    // API decides. A status the docs don't list stays INITIATED (not failed).
+    expect(normalizeMaakpayStatus({ status: "unpaid" })).toBe("INITIATED");
+    expect(normalizeMaakpayStatus({})).toBe("INITIATED");
+  });
+
+  it("records a REFUND_FAILED answer (reference in details) as failed", async () => {
+    const fetchImpl = fakeFetch({
+      ...token,
+      "/refunds/partial": {
+        status: 200,
+        body: { success: false, code: "REFUND_FAILED", details: { payment_id: "QI30G278MD", refund_reference: "RFFEF898E3FDA67B311E", refund_status: "failed", refund_amount: "3.000" } },
+      },
+    });
+    const provider = new MaakpayProvider("id", "secret", base, "general-link", fetchImpl as unknown as typeof fetch);
+    const refund = await provider.createRefund({ refundRequestId: "r", chargeId: "QI30G278MD", amountFils: 3000, paymentAmountFils: 9700, reason: "", orderNumber: 1, webhookUrl: "" });
+    expect(refund).toMatchObject({ refundId: "RFFEF898E3FDA67B311E", status: "FAILED", amountFils: 3000 });
+  });
+
+  it("keeps the documented reference short enough for every endpoint", () => {
     expect(maakpayReference(123456)).toBe("RS-123456");
+    // Google Pay: at most 25 ASCII bytes.
+    expect(Buffer.byteLength(maakpayReference(Number.MAX_SAFE_INTEGER))).toBeLessThanOrEqual(25);
   });
 
   it("sends full or partial refunds and maps the documented codes", async () => {
@@ -104,6 +146,21 @@ describe("MaakPay adapter (mocked HTTP)", () => {
     expect(await provider.createRefund({ ...input, amountFils: 9700, paymentAmountFils: 9700 })).toMatchObject({ refundId: "RFC1", status: "REFUNDED", amountFils: 9700 });
     expect(await provider.createRefund({ ...input, amountFils: 3000, paymentAmountFils: 9700 })).toMatchObject({ refundId: "RF7", status: "PENDING" });
     expect(JSON.parse(String(fetchImpl.mock.calls.at(-1)?.[1]?.body))).toEqual({ payment_id: "QI42V1VN5N", refund_amount: "3.000" });
+  });
+
+  // Response bodies observed from api.staging.klick-pay.com on 2026-12-20
+  // with deliberately invalid credentials (no real credentials exist yet).
+  it("surfaces staging's INVALID_CLIENT_CREDENTIALS answer as a 401 and creates nothing", async () => {
+    const fetchImpl = fakeFetch({
+      "/auth/token": { status: 401, body: { success: false, code: "INVALID_CLIENT_CREDENTIALS", message: "Invalid client credentials or inactive merchant account.", request_id: "req_29dd4cd3b26ffba3" } },
+    });
+    const provider = new MaakpayProvider("bad", "bad", base, "general-link", fetchImpl as unknown as typeof fetch);
+    const error = await provider
+      .createCharge({ orderId: "o", orderNumber: 1, amountFils: 1000, customer: { name: "a", phone: "+96550000000", email: "a@b.co" }, locale: "en", redirectUrl: "https://x", webhookUrl: "https://x" })
+      .catch((e) => e);
+    expect(error).toBeInstanceOf(ProviderRequestError);
+    expect(error.status).toBe(401);
+    expect(fetchImpl).toHaveBeenCalledTimes(1); // no payment link request was sent
   });
 
   it("treats a rejected refund without a reference as a definitive failure", async () => {
@@ -141,5 +198,21 @@ describe("MaakPay webhook signature", () => {
     expect(maakpayRefundEventStatus("refund.failed")).toBe("FAILED");
     expect(maakpayRefundEventStatus("refund.pending_balance")).toBe("PENDING");
     expect(maakpayRefundEventStatus("payment.success")).toBeNull();
+  });
+});
+
+describe("MaakPay refund webhook payload", () => {
+  it("extracts refund_reference and status from the documented flat refund payload", () => {
+    const secret = "whsec_test";
+    const now = 1_781_867_283;
+    const raw = JSON.stringify({
+      invoice_id: "QI42V1VN5N", payment_id: "QI42V1VN5N", result: "SUCCESS", amount: "9.700", currency: "KWD",
+      payment_method: "GOOGLE_PAY", refund_reference: "RFC8823C0CB8DAA5CB75", refund_status: "success",
+      refund_type: "full", refund_amount: "9.700", event_type: "refund.success", created_at: now,
+    });
+    const signature = createHmac("sha256", secret).update(raw).digest("hex");
+    expect(verifyMaakpayWebhook(raw, { signature, timestamp: String(now), event: "refund.success" }, secret, now)).toEqual({
+      event: "refund.success", paymentId: "QI42V1VN5N", refundReference: "RFC8823C0CB8DAA5CB75", refundStatus: "success",
+    });
   });
 });
