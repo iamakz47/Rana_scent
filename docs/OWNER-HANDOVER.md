@@ -215,10 +215,25 @@ Tick in order. Nothing here requires a developer except where marked.
 - Already done: database migrations, scheduler secrets in Vault and the
   per-minute scheduler (Supabase Cron) are live.
 
-**D. MaakPay (online payment)** — code ready, not verified with real credentials
-- [ ] Merchant account in the company's name; ask KlickPay for **staging**
-      `client-id` / `client-secret` and, in writing, the **production API base URL**
-      (it is not published in their documentation).
+**D. MaakPay (online payment)** — code ready, not verified with real credentials.
+The public documentation (v0.6) publishes **no** test credentials: every value
+is a placeholder, and its Postman collection and sample files say "Coming soon".
+The staging API (`api.staging.klick-pay.com/v3`) is live and rejects unknown
+credentials (checked 2026-12-20).
+- [ ] Merchant account in the company's name. Ask KlickPay / MaakPay, in one email, for:
+  1. **Staging** `client-id` and `client-secret` for a staging merchant account,
+     with the payment methods you want enabled (KNET, cards/MPGS, Apple Pay,
+     Google Pay, Samsung Pay) and the general-link page turned on.
+  2. A **declined / failed KNET test card**. The docs list only the success card.
+  3. The **MPGS test cards and 3-DS values** that work on *their* staging gateway.
+  4. A **sample `POST /payments/status` answer for a paid card (MPGS) payment**
+     and for a cancelled / unpaid link. The docs show only a paid KNET answer.
+  5. **Access-token lifetime** and how `POST /auth/renew` is called (its body is
+     not documented).
+  6. Whether the staging **wallet can be funded** so refunds can be tested, or
+     whether they will run a refund test with us.
+  7. The **Postman collection** once it is published.
+  8. In writing, the **production API base URL** (it is not published).
 - [ ] Vercel variables on **Preview** only: `PAYMENTS_PROVIDER=maakpay`,
       `MAAKPAY_CLIENT_ID`, `MAAKPAY_CLIENT_SECRET`, `MAAKPAY_WEBHOOK_SECRET`
       (a long random value you choose), `MAAKPAY_ENV=sandbox`.

@@ -15,6 +15,7 @@ let anon: SupabaseClient;
 let service: SupabaseClient;
 let manager: Actor;
 let support: Actor;
+let finance: Actor;
 
 const uid = () => crypto.randomUUID();
 const tag = () => crypto.randomUUID().slice(0, 6).toUpperCase();
@@ -83,6 +84,7 @@ beforeAll(async () => {
   service = serviceClient();
   manager = await createStaff("fa-manager", "manager");
   support = await createStaff("fa-support", "support");
+  finance = await createStaff("fa-finance", "finance");
   await service.from("shipping_zones").update({ is_active: true }).eq("name_en", "All of Kuwait");
   // No per-rate threshold: the store-wide rules alone decide free delivery.
   await service.from("shipping_rates").update({ is_active: true, price_fils: 2000, free_over_fils: null }).eq("name_en", "Standard delivery");
@@ -333,6 +335,61 @@ describe("payment providers", () => {
     });
     expect(wrong.data).toBe("amount_mismatch");
     expect((await service.from("orders").select("status").eq("id", second.data.order_id).single()).data!.status).toBe("awaiting_payment");
+    await service.from("store_settings").update({ online_payments_enabled: false }).eq("id", 1);
+  });
+
+  // KlickPay may confirm a payment after our window closed (the status API
+  // "is not a final reconciliation"). Stock was released, so the money must
+  // be flagged for refund instead of being silently kept.
+  it("maakpay: a capture after the order expired is flagged for refund; stock is released once", async () => {
+    await service.from("store_settings").update({ online_payments_enabled: true }).eq("id", 1);
+    const variant = (await makeProduct("accessory", 6000, 10)).variant;
+    const placed = await order([{ variant_id: variant, quantity: 2 }], { payment_method: "maakpay" });
+    expect(placed.error).toBeNull();
+    expect(await stock(variant)).toBe(8);
+    const charge = `QI${tag()}`;
+    await service.rpc("attach_payment_charge", { p_order: placed.data.order_id, p_provider: "maakpay", p_charge_id: charge });
+    await service.from("orders").update({ expires_at: new Date(Date.now() - 60_000).toISOString() }).eq("id", placed.data.order_id);
+    expect((await service.rpc("expire_unpaid_orders")).error).toBeNull();
+    expect((await service.from("orders").select("status").eq("id", placed.data.order_id).single()).data!.status).toBe("cancelled");
+    expect(await stock(variant)).toBe(10);
+    const late = await service.rpc("record_payment_result", {
+      p_provider: "maakpay", p_event_id: `${charge}:CAPTURED`, p_charge_id: charge, p_status: "CAPTURED",
+      p_amount_fils: placed.data.total_fils, p_currency: "KWD", p_method: "mpgs", p_reference: "", p_signature_valid: true, p_payload: {},
+    });
+    expect(late.data).toBe("captured");
+    const { data: flagged } = await service.from("refund_requests").select("amount_fils, status").eq("order_id", placed.data.order_id);
+    expect(flagged).toEqual([{ amount_fils: placed.data.total_fils, status: "requested" }]);
+    expect(await stock(variant)).toBe(10);
+    await service.from("store_settings").update({ online_payments_enabled: false }).eq("id", 1);
+  });
+
+  // MaakPay has no refund status API: INSUFFICIENT_BALANCE leaves the refund
+  // pending until a signed refund.success / refund.failed webhook arrives.
+  it("maakpay: a pending-balance refund completes on refund.success; late or repeated events change nothing", async () => {
+    await service.from("store_settings").update({ online_payments_enabled: true }).eq("id", 1);
+    const variant = (await makeProduct("accessory", 9700, 10)).variant;
+    const placed = await order([{ variant_id: variant, quantity: 1 }], { payment_method: "maakpay" });
+    const charge = `QI${tag()}`;
+    await service.rpc("attach_payment_charge", { p_order: placed.data.order_id, p_provider: "maakpay", p_charge_id: charge });
+    await service.rpc("record_payment_result", {
+      p_provider: "maakpay", p_event_id: `${charge}:CAPTURED`, p_charge_id: charge, p_status: "CAPTURED",
+      p_amount_fils: placed.data.total_fils, p_currency: "KWD", p_method: "knet", p_reference: "", p_signature_valid: true, p_payload: {},
+    });
+    const req = await support.client.rpc("request_refund", { p_order: placed.data.order_id, p_amount: 3000, p_reason: "Partial" });
+    expect(req.error).toBeNull();
+    const approved = await finance.client.rpc("approve_refund", { p_request: req.data });
+    expect(approved.data).toMatchObject({ provider: "maakpay", charge_id: charge, amount_fils: 3000 });
+    const ref = `RF${tag()}${tag()}`;
+    const result = (status: string) =>
+      service.rpc("record_refund_result", { p_request: req.data, p_provider_refund_id: ref, p_status: status, p_amount_fils: 3000, p_currency: "KWD" });
+    expect((await result("PENDING")).data).toBe("pending"); // INSUFFICIENT_BALANCE
+    expect((await result("PENDING")).data).toBe("pending"); // refund.pending_balance webhook
+    expect((await result("REFUNDED")).data).toBe("processed"); // refund.success webhook
+    expect((await result("REFUNDED")).data).toBe("already_final"); // re-delivery
+    expect((await result("FAILED")).data).toBe("already_final"); // out of order
+    const { data: o } = await service.from("orders").select("status, refunded_fils").eq("id", placed.data.order_id).single();
+    expect(o).toEqual({ status: "paid", refunded_fils: 3000 });
     await service.from("store_settings").update({ online_payments_enabled: false }).eq("id", 1);
   });
 });
