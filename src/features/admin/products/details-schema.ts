@@ -32,6 +32,15 @@ const replacedKeys = ["coverage_m2", "capacity_ml", "colors"] as const;
 // The optional length × width × height box dimensions, in centimetres.
 const dimensionKeys = ["length_cm", "width_cm", "height_cm"] as const;
 
+// "Can be chosen as a free fragrance": the editor's checkbox (with its
+// "shown" marker, since an unticked box posts nothing), or the hidden value
+// other product types carry. Absent altogether: eligible (the default).
+function readEligible(formData: FormData): boolean {
+  const value = formData.get("free_fragrance_eligible");
+  if (formData.get("free_fragrance_eligible_shown") !== null) return value === "on";
+  return value !== null ? value === "on" : true;
+}
+
 export function readProductDetails(formData: FormData, type: string): Result {
   const errors: Result["errors"] = {};
 
@@ -90,7 +99,7 @@ export function readProductDetails(formData: FormData, type: string): Result {
     info_sections: info as InfoSections,
     free_fragrances: type === "diffuser" ? freeValue : "",
     free_fragrance_size_ml: type === "diffuser" ? freeSizeValue : "",
-    free_fragrance_eligible: formData.get("free_fragrance_eligible") !== null ? formData.get("free_fragrance_eligible") === "on" : true,
+    free_fragrance_eligible: readEligible(formData),
     errors,
   };
 }

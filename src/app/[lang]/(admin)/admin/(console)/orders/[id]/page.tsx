@@ -113,7 +113,7 @@ export default async function OrderDetailPage({ params }: PageProps<"/[lang]/adm
         </Panel>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <Panel title={c.orders.items}>
           <div className="-mx-5 overflow-x-auto px-5">
             <table className="w-full min-w-[30rem] text-step--1">
@@ -264,7 +264,7 @@ export default async function OrderDetailPage({ params }: PageProps<"/[lang]/adm
         </Panel>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-2">
         <Panel title={c.orders.paymentTitle}>
           {order.payments.length === 0 ? (
             <p className="text-step--1 text-ink-soft">{c.orders.noPayments}</p>

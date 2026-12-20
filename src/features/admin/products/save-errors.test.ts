@@ -89,3 +89,21 @@ describe("product save explanations", () => {
     expect(Object.keys(adminAr.saveErrors).sort()).toEqual(Object.keys(adminEn.saveErrors).sort());
   });
 });
+
+describe("free fragrance eligibility (fragrance editor)", () => {
+  const form = (entries: Record<string, string>) => {
+    const f = new FormData();
+    for (const [k, v] of Object.entries(entries)) f.set(k, v);
+    return f;
+  };
+  it("an unticked box makes the fragrance ineligible (it was silently kept eligible)", () => {
+    expect(readProductDetails(form({ free_fragrance_eligible_shown: "1" }), "refill").free_fragrance_eligible).toBe(false);
+  });
+  it("a ticked box keeps it eligible", () => {
+    expect(readProductDetails(form({ free_fragrance_eligible_shown: "1", free_fragrance_eligible: "on" }), "refill").free_fragrance_eligible).toBe(true);
+  });
+  it("other types keep their hidden value, and nothing posted means eligible", () => {
+    expect(readProductDetails(form({ free_fragrance_eligible: "off" }), "diffuser").free_fragrance_eligible).toBe(false);
+    expect(readProductDetails(form({}), "accessory").free_fragrance_eligible).toBe(true);
+  });
+});

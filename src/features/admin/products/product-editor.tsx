@@ -1513,12 +1513,18 @@ export function ProductEditor({
                 ) : null}
               </div>
             ) : (
-              <Checkbox
-                name="free_fragrance_eligible"
-                label={t.p5.freeEligible}
-                hint={t.p5.freeEligibleHint}
-                defaultChecked={values.free_fragrance_eligible}
-              />
+              <>
+                {/* An unticked box posts nothing: this marker tells the
+                    server the box was shown, so "unticked" means "not
+                    eligible" rather than "keep the default". */}
+                <input type="hidden" name="free_fragrance_eligible_shown" value="1" />
+                <Checkbox
+                  name="free_fragrance_eligible"
+                  label={t.p5.freeEligible}
+                  hint={t.p5.freeEligibleHint}
+                  defaultChecked={values.free_fragrance_eligible}
+                />
+              </>
             )}
           </Panel>
         ) : null}
